@@ -63,16 +63,27 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font-famil
 .vd{width:236px;border-radius:14px;overflow:hidden;border:3px solid var(--gold);box-shadow:0 10px 30px #000a,0 0 30px #ffc93c55;background:#000;position:relative}.vd .x{position:absolute;right:6px;top:6px;width:28px;height:28px;border:0;border-radius:50%;background:#000a;color:#fff;font-size:16px}
 .nw{padding:10px 0;border-top:1px solid var(--line)}.sheet{max-height:52vh;overflow:auto}
 .in2{width:100%;margin-top:12px;padding:14px;border-radius:14px;border:2px solid var(--line);background:#0d1330;color:var(--text);font:700 14px "M PLUS Rounded 1c";outline:0;-webkit-user-select:text;user-select:text}
+#map{transition:filter 1.2s,transform 1.2s}#map.fade{filter:blur(14px) brightness(.4);transform:scale(1.08)}
+#oz{position:fixed;inset:0;z-index:2;opacity:0;pointer-events:none;transition:opacity 1.2s}#oz.on{opacity:1;pointer-events:auto}
+.deep .fw{animation:br6 6s ease-in-out infinite;animation-delay:var(--b,0s)}@keyframes br6{50%{transform:scale(1.08)}}
+.dawnm .fw{filter:brightness(1.6) drop-shadow(0 0 14px #ffd98a)}
+#dawn{position:fixed;inset:0;z-index:9;background:radial-gradient(circle at 50% 62%,#ffd98a,#ffd98a00 72%);opacity:0;pointer-events:none;display:flex;align-items:center;justify-content:center}#dawn.on{animation:dw 2.8s ease-out}@keyframes dw{18%{opacity:.9}100%{opacity:0}}
+.dtx{font-weight:800;font-size:17px;color:#fff;text-shadow:0 2px 16px #000}
+#sos{position:fixed;inset:0;z-index:30;background:#000b;display:none;align-items:center;justify-content:center;padding:24px}#sos.on{display:flex}
 .mapboxgl-ctrl-logo{display:none!important}#err{position:fixed;z-index:99;left:12px;right:12px;top:calc(env(safe-area-inset-top) + 8px);padding:12px 14px;border-radius:14px;background:#ff5b6e;color:#fff;font-size:12px;display:none}
 </style></head><body>
 <div id="map"></div><div id="err"></div>
-<canvas id="pc"></canvas>
+<canvas id="oz"></canvas><canvas id="pc"></canvas><div id="dawn"><div class="dtx">いま、みんなで夜明けを見ている</div></div>
+<button id="lyr" class="chip hud hide" style="position:fixed;z-index:5;left:14px;top:calc(env(safe-area-inset-top) + 64px);color:var(--text);font-family:inherit">現実の層</button>
+<div id="sos"><div class="panel" style="padding:22px;max-width:340px;width:100%"><div style="font-size:19px;font-weight:800">ひとりで抱えないで</div><p style="color:var(--sub);font-size:13px;line-height:1.8;margin:8px 0 14px">つらいときは、人に頼っていいんだよ。この画面から誰かが駆けつけることはできません。命の危険があるときは、110か119へ。</p>
+<a class="btn" href="tel:0120279338" style="text-decoration:none;line-height:58px;text-align:center;font-size:14px">よりそいホットライン 0120-279-338</a><a class="btn" href="tel:0570783556" style="text-decoration:none;line-height:58px;text-align:center;font-size:14px;margin-top:12px">いのちの電話 0570-783-556</a>
+<p style="color:var(--sub);font-size:11px;margin:10px 0">番号や受付時間は、変わることがあります。</p><button id="sx" class="btn" style="background:var(--line);color:var(--text);box-shadow:0 5px 0 #1B2347">とじる</button></div></div>
 <div id="intro"><div style="flex:1;display:flex;align-items:center;justify-content:center"><div class="fl" id="imas"></div></div><div id="ibox"><h2 id="it"></h2><p id="ib"></p></div><div class="dots" id="dots"></div><button class="btn" id="ig"></button></div>
 <div id="onb"><div id="stage"><div id="pv" class="bb me"></div><div class="fl" id="mascot"></div></div><h1>いま、何してる？</h1><p>一言書くと、あなたの光が街に灯るよ</p>
 <div class="panel field" id="fd"><input id="st" maxlength="20" placeholder="夜勤明けのコーヒー" autocomplete="off"><span id="ct">0/20</span></div>
 <button class="btn" id="go" disabled>光を灯す</button><p style="margin:18px 0 0;font-size:12px;color:#5F6D9C">位置は約400mの区画までぼかされます</p></div>
 <div id="flash"></div>
-<div id="top" class="hud hide"><div class="chip" style="--c:var(--gold)"><span id="clk" style="color:var(--gold)"></span><small>JST</small></div>
+<div id="top" class="hud hide"><div class="chip" id="ck" style="--c:var(--gold);pointer-events:auto"><span id="clk" style="color:var(--gold)"></span><small>JST</small></div>
 <div style="display:flex;gap:8px"><div class="chip" style="--c:var(--pink)"><span id="ico"></span>7日</div><div class="chip" style="--c:var(--blue)"><span id="pt">240</span> pt</div></div></div>
 <div class="sheet panel" id="s1"><div class="row" style="margin:0"><b style="font-size:16px;font-weight:800">区画を塗る</b><span style="color:var(--sub)">今日あと <b id="left">3</b> 回</span></div><div class="sw" id="sw"></div><div style="margin-top:12px;font-size:12px;color:var(--sub)">地図の区画をタップして色をつけよう</div></div>
 <div class="sheet panel" id="s2"><div style="color:var(--sub);font-size:12px">今週の区画対抗ランニング</div><div style="font-size:17px;font-weight:800;margin:4px 0">先週より増えた距離で勝負</div><div id="rk"></div><button class="btn" id="join" style="margin-top:16px">参加する</button></div>
@@ -91,20 +102,21 @@ if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWo
 if(typeof mapboxgl==='undefined')showErr('地図を読み込めません。通信を確認して、開き直してください');
 else mapboxgl.accessToken='pk.eyJ1IjoiZGFpY2hpLXAxMDAzIiwiYSI6ImNteGJrOXhxYTBxdWgzMG9mYm4yZnNrMmIifQ.LmEH22sG7UPdyW-Iir4eQQ';
 const $=id=>document.getElementById(id),STEP=.004,COL=['#5B8CFF','#4FD18B','#FFC93C','#FF7AA8'],V=n=>navigator.vibrate&&navigator.vibrate(n),sleep=t=>new Promise(r=>setTimeout(r,t));
-const flame=(w,g=1)=>`<svg width="${w}" height="${w*1.25}" viewBox="0 0 80 100" style="overflow:visible"><defs><radialGradient id="gl" cx="50%" cy="60%" r="50%"><stop offset="0" stop-color="#FFC93C" stop-opacity=".6"/><stop offset="1" stop-color="#FFC93C" stop-opacity="0"/></radialGradient></defs>${g?'<circle class="glow" cx="40" cy="60" r="52" fill="url(#gl)"/>':''}<path d="M40 6C48 26 68 38 68 62a28 28 0 0 1-56 0C12 44 26 38 40 6Z" fill="#FFC93C"/><path d="M40 40C45 52 54 56 54 68a14 14 0 0 1-28 0c0-10 8-14 14-28Z" fill="#FFE9A0"/><g class="eyes"><circle cx="31" cy="66" r="3.4" fill="#3A2800"/><circle cx="49" cy="66" r="3.4" fill="#3A2800"/></g><path d="M34 74q6 6 12 0" stroke="#3A2800" stroke-width="3" stroke-linecap="round" fill="none"/><ellipse cx="25" cy="73" rx="4" ry="2.5" fill="#FF7AA8" opacity=".6"/><ellipse cx="55" cy="73" rx="4" ry="2.5" fill="#FF7AA8" opacity=".6"/></svg>`;
+const face=m=>m==='h'?'<path d="M27 66q4-6 8 0M45 66q4-6 8 0" stroke="#3A2800" stroke-width="3" stroke-linecap="round" fill="none"/><path d="M32 72q8 10 16 0Z" fill="#3A2800"/>':m==='s'?'<path d="M27 67h8M45 67h8" stroke="#3A2800" stroke-width="3" stroke-linecap="round"/><circle cx="40" cy="76" r="2.5" fill="#3A2800"/>':m==='o'?'<circle cx="31" cy="66" r="5" fill="#fff"/><circle cx="31" cy="66" r="2.6" fill="#3A2800"/><circle cx="49" cy="66" r="5" fill="#fff"/><circle cx="49" cy="66" r="2.6" fill="#3A2800"/><ellipse cx="40" cy="77" rx="3" ry="4" fill="#3A2800"/>':'<g class="eyes"><circle cx="31" cy="66" r="3.4" fill="#3A2800"/><circle cx="49" cy="66" r="3.4" fill="#3A2800"/></g><path d="M34 74q6 6 12 0" stroke="#3A2800" stroke-width="3" stroke-linecap="round" fill="none"/>';
+const flame=(w,g=1,m='n')=>`<svg width="${w}" height="${w*1.25}" viewBox="0 0 80 100" style="overflow:visible"><defs><radialGradient id="gl" cx="50%" cy="60%" r="50%"><stop offset="0" stop-color="#FFC93C" stop-opacity=".6"/><stop offset="1" stop-color="#FFC93C" stop-opacity="0"/></radialGradient></defs>${g?'<circle class="glow" cx="40" cy="60" r="52" fill="url(#gl)"/>':''}<path d="M40 6C48 26 68 38 68 62a28 28 0 0 1-56 0C12 44 26 38 40 6Z" fill="#FFC93C"/><path d="M40 40C45 52 54 56 54 68a14 14 0 0 1-28 0c0-10 8-14 14-28Z" fill="#FFE9A0"/>${face(m)}<ellipse cx="25" cy="73" rx="4" ry="2.5" fill="#FF7AA8" opacity=".6"/><ellipse cx="55" cy="73" rx="4" ry="2.5" fill="#FF7AA8" opacity=".6"/></svg>`;
 $('mascot').innerHTML=flame(120);$('ico').innerHTML=flame(14,0);
 for(let i=0;i<46;i++){const s=document.createElement('i');s.className='star';const z=Math.random()*2.5+1;s.style.cssText=`left:${Math.random()*100}%;top:${Math.random()*100}%;width:${z}px;height:${z}px;animation-delay:${Math.random()*3}s;opacity:${Math.random()*.7+.2}`;$(i%2?'onb':'intro').prepend(s)}
 const st=$('st');st.oninput=()=>{const v=st.value.trim();$('ct').textContent=st.value.length+'/20';$('go').disabled=!v;$('fd').classList.toggle('on',!!st.value);$('pv').textContent=v;$('pv').classList.toggle('on',!!v)};
 const snap=v=>Math.round(v/STEP)*STEP;let myText='',me=[139.7,35.68],paint={},color=COL[0],left=3,pts=240,map,hearted=0;
 setInterval(()=>$('clk').textContent=new Date().toLocaleTimeString('ja-JP',{timeZone:'Asia/Tokyo',hour12:false}),1000);
 const locate=()=>new Promise(r=>{if(!navigator.geolocation)return r();navigator.geolocation.getCurrentPosition(p=>{me=[snap(p.coords.longitude),snap(p.coords.latitude)];r()},()=>r(),{timeout:2500,maximumAge:60000})});
-function cells(){const f=[];for(let i=-7;i<=7;i++)for(let j=-9;j<=9;j++){const x=me[0]+i*STEP*1.2,y=me[1]+j*STEP,id=i+'_'+j,c=paint[id];f.push({type:'Feature',properties:{id,color:c||'#fff',op:c?.4:.015,p:c?1:0},geometry:{type:'Polygon',coordinates:[[[x,y],[x+STEP*1.2,y],[x+STEP*1.2,y+STEP],[x,y+STEP],[x,y]]]}})}return{type:'FeatureCollection',features:f}}
+function cells(){const f=[];for(let i=-7;i<=7;i++)for(let j=-9;j<=9;j++){const x=me[0]+i*STEP*1.2,y=me[1]+j*STEP,id=i+'_'+j,c=paint[id];f.push({type:'Feature',properties:{id,color:c||(foot[id]?'#FFC93C':'#fff'),op:c?.4:(foot[id]?.1+.07*Math.min(foot[id],4):.015),p:c?1:0},geometry:{type:'Polygon',coordinates:[[[x,y],[x+STEP*1.2,y],[x+STEP*1.2,y+STEP],[x,y+STEP],[x,y]]]}})}return{type:'FeatureCollection',features:f}}
 function fx(el,t){const s=document.createElement('span');s.className='fx';s.textContent=t;el.appendChild(s);setTimeout(()=>s.remove(),1300)}
 function addPts(n){const a=pts;pts+=n;const t0=performance.now();const step=t=>{const k=Math.min(1,(t-t0)/600);$('pt').textContent=Math.round(a+(pts-a)*k);k<1&&requestAnimationFrame(step)};requestAnimationFrame(step);const c=$('pt').parentNode;c.classList.remove('bump');void c.offsetWidth;c.classList.add('bump')}
-const mk=(t,me,d)=>{const e=document.createElement('div');e.className='mk';e.innerHTML=`<div class="bb ${me?'me':''}" style="animation-delay:${d||0}s">${t}</div><div class="fw" style="--d:${d||0}s">${me?'<i class="ring"></i><i class="ring r2"></i>':''}${flame(me?54:34,me)}</div>`;if(!me)e.onclick=()=>{V([20,30,20]);fx(e,'見てるよ');addPts(5)};return e};
+const mk=(t,me,d)=>{const e=document.createElement('div');e.className='mk';e.innerHTML=`<div class="bb ${me?'me':''}" style="animation-delay:${d||0}s">${t}</div><div class="fw" style="--d:${d||0}s;--b:-${((Date.now()/1000)%6).toFixed(2)}s">${me?'<i class="ring"></i><i class="ring r2"></i>':''}${flame(me?54:34,me,me?(jh()<5?'s':'n'):'n')}</div>`;if(me)e.onclick=()=>selfTap(e);else e.onclick=()=>{V([20,30,20]);fx(e,'見てるよ');addPts(5)};return e};
 let demos=[];function place(){demos.forEach(m=>m.remove());demos=[[.012,.006,'看病の夜'],[-.014,.004,'朝ラン 5km'],[.006,-.012,'テスト勉強'],[-.008,-.01,'帰り道']].map(([dx,dy,t],i)=>new mapboxgl.Marker({element:mk(t,0,i*.4+1.2),anchor:'bottom'}).setLngLat([me[0]+dx,me[1]+dy]).addTo(map))}
 function ripple(lng,lat,c){const e=document.createElement('div');e.className='rp';e.style.setProperty('--c',c);const m=new mapboxgl.Marker({element:e}).setLngLat([lng,lat]).addTo(map);setTimeout(()=>m.remove(),950)}
-function initMap(){if(typeof mapboxgl==='undefined'){$('top').classList.remove('hide');$('nav').classList.remove('hide');return}map=new mapboxgl.Map({container:'map',style:'mapbox://styles/mapbox/dark-v11',center:[137.5,37.2],zoom:4.2,pitch:0,attributionControl:false,projection:'globe'});
+function initMap(){if(typeof mapboxgl==='undefined'){$('top').classList.remove('hide');$('nav').classList.remove('hide');$('lyr').classList.remove('hide');return}map=new mapboxgl.Map({container:'map',style:'mapbox://styles/mapbox/dark-v11',center:[137.5,37.2],zoom:4.2,pitch:0,attributionControl:false,projection:'globe'});
 map.addControl(new mapboxgl.AttributionControl({compact:true}),'top-left');
 map.on('style.load',()=>{map.setFog({color:'#0A0F22','high-color':'#1b2552','horizon-blend':.08,'space-color':'#04060e','star-intensity':.7});theme()});setInterval(()=>map&&map.isStyleLoaded()&&theme(),600000);
 map.on('load',async()=>{map.addSource('c',{type:'geojson',data:cells()});
@@ -114,7 +126,7 @@ map.addLayer({id:'glow',type:'line',source:'c',filter:['==',['get','p'],1],paint
 map.addLayer({id:'ln',type:'line',source:'c',paint:{'line-color':'#7fd6ff','line-opacity':.14}});
 map.on('click','fill',e=>{if(tab!==1)return;if(left<=0){V(80);fx($('s1'),'今日はおしまい');return}const id=e.features[0].properties.id;if(paint[id]===color)return;paint[id]=color;left--;$('left').textContent=left;map.getSource('c').setData(cells());ripple(e.lngLat.lng,e.lngLat.lat,color);V(25);addPts(10)});
 await sleep(500);new mapboxgl.Marker({element:mk(myText,1),anchor:'bottom'}).setLngLat(me).addTo(map);place();
-map.flyTo({center:me,zoom:14.8,pitch:58,bearing:-20,duration:6000,essential:true,curve:1.6});$('top').classList.remove('hide');$('nav').classList.remove('hide')})}
+map.flyTo({center:me,zoom:14.8,pitch:58,bearing:-20,duration:6000,essential:true,curve:1.6});$('top').classList.remove('hide');$('nav').classList.remove('hide');$('lyr').classList.remove('hide')})}
 $('go').onclick=async()=>{myText=$('st').value.trim();V(40);news();$('flash').classList.add('on');$('go').disabled=true;await Promise.all([locate(),sleep(1000)]);$('onb').classList.add('out');initMap();setTimeout(()=>$('onb').remove(),900)};
 COL.forEach((c,i)=>{const d=document.createElement('i');d.style.background=c;d.className=i?'':'on';d.onclick=()=>{color=c;V(8);[...$('sw').children].forEach(x=>x.classList.remove('on'));d.classList.add('on')};$('sw').appendChild(d)});
 const RK=[['北区三丁目',.86,'#4FD18B'],['緑ヶ丘',.64,'#5B8CFF'],['あなたの区画',.48,'#FFC93C']];
@@ -146,4 +158,31 @@ $('nl').querySelectorAll('.heart').forEach(b=>b.onclick=()=>{b.classList.toggle(
 let vm;$('vp').onclick=()=>{const m=$('vu').value.match(/(?:v=|youtu\.be\/|shorts\/|embed\/)([\w-]{11})/);if(!m)return showErr('YouTubeのURLを入れてね');if(!map)return;vm&&vm.remove();const e=document.createElement('div');e.className='vd';
 e.innerHTML=`<iframe width="100%" height="132" src="https://www.youtube-nocookie.com/embed/${m[1]}?autoplay=1&playsinline=1" allow="autoplay;encrypted-media;picture-in-picture" allowfullscreen style="border:0;display:block"></iframe><button class="x">×</button>`;
 e.querySelector('.x').onclick=()=>{vm.remove();vm=null};vm=new mapboxgl.Marker({element:e,anchor:'bottom',offset:[0,-118]}).setLngLat(me).addTo(map);map.easeTo({pitch:40,duration:900});V(30)};
+
+const jh=()=>(+new Date().toLocaleString('en-GB',{timeZone:'Asia/Tokyo',hour:'2-digit',hour12:false}))%24,foot={'0_0':1};
+let taps=[];function selfTap(e){const n=Date.now();taps=taps.filter(x=>n-x<900);taps.push(n);if(taps.length>=3){taps=[];V([60,80,60]);$('sos').classList.add('on')}else{V(15);foot['0_0']++;fx(e,'ここにいるよ');map&&map.getSource('c')&&map.getSource('c').setData(cells())}}
+$('sx').onclick=()=>$('sos').classList.remove('on');
+function ritual(){const d=$('dawn');d.classList.remove('on');void d.offsetWidth;d.classList.add('on');document.body.classList.add('dawnm');setTimeout(()=>document.body.classList.remove('dawnm'),2800);V([30,50,80])}
+$('ck').onclick=ritual;
+setInterval(()=>{const d=new Date(new Date().toLocaleString('en-US',{timeZone:'Asia/Tokyo'}));if(d.getHours()===5&&!d.getMinutes()&&!d.getSeconds())ritual();document.body.classList.toggle('deep',d.getHours()<5)},1000);
+function dust(){const cs=['#FFC93C','#7fd6ff','#fff'];for(let i=0;i<40;i++){const c=document.createElement('i');c.className='cf';const a=Math.random()*6.28,r=60+Math.random()*180;c.style.cssText=`left:50%;bottom:50%;width:6px;height:6px;border-radius:50%;background:${cs[i%3]};--x:${Math.cos(a)*r}px;--y:${Math.sin(a)*r}px;--r:0deg`;document.body.appendChild(c);setTimeout(()=>c.remove(),1500)}}
+const oz=$('oz'),oc=oz.getContext('2d'),FP=new Path2D('M40 6C48 26 68 38 68 62a28 28 0 0 1-56 0C12 44 26 38 40 6Z');let ozOn=0,tx=null,ty=0,SE={x:.5,y:.74};
+const ozr=()=>{oz.width=innerWidth;oz.height=innerHeight};ozr();addEventListener('resize',ozr);
+const AV=[...Array(14)].map((_,i)=>({x:Math.random(),y:.47+Math.random()*.45,vx:(Math.random()-.5)*.0007,vy:(Math.random()-.5)*.0003,t:['看病の夜','朝ラン','帰り道','テスト勉強','夜勤明け','眠れない'][i%6]}));
+$('lyr').onclick=()=>{ozOn=!ozOn;V([20,40]);dust();oz.classList.toggle('on',ozOn);$('map').classList.toggle('fade',ozOn);$('lyr').textContent=ozOn?'光の層':'現実の層'};
+oz.onclick=e=>{tx=e.clientX/oz.width;ty=Math.max(.46,e.clientY/oz.height);V(8)};
+function df(x,y,k,me){oc.save();oc.translate(x,y);oc.scale(k,k);oc.translate(-40,-92);if(me){const r=oc.createRadialGradient(40,62,0,40,62,80);r.addColorStop(0,'rgba(255,201,60,.7)');r.addColorStop(1,'rgba(255,201,60,0)');oc.fillStyle=r;oc.fillRect(-50,-30,180,180)}oc.fillStyle=me?'#FFC93C':'#FFE9A0';oc.fill(FP);oc.fillStyle='#3A2800';oc.beginPath();oc.arc(31,66,3.4,0,7);oc.arc(49,66,3.4,0,7);oc.fill();oc.restore()}
+function bub(x,y,k,s,me){oc.font=`700 ${10+k*5}px "M PLUS Rounded 1c",sans-serif`;const w=oc.measureText(s).width+16,h=22+k*4,by=y-92*k-h-6;oc.fillStyle=me?'#FFC93C':'#fff';oc.beginPath();oc.roundRect(x-w/2,by,w,h,10);oc.fill();oc.fillStyle='#3A2800';oc.textAlign='center';oc.fillText(s,x,by+h*.68)}
+(function ozl(t){requestAnimationFrame(ozl);if(!ozOn&&!oz.classList.contains('on'))return;const W=oz.width,H=oz.height,hz=H*.42,P=PAL(jh());
+let g=oc.createLinearGradient(0,0,0,hz);g.addColorStop(0,'#04060d');g.addColorStop(1,P[1]);oc.fillStyle=g;oc.fillRect(0,0,W,hz);
+g=oc.createLinearGradient(0,hz,0,H);g.addColorStop(0,P[0]);g.addColorStop(1,'#05070f');oc.fillStyle=g;oc.fillRect(0,hz,W,H-hz);
+for(let i=0;i<50;i++){oc.fillStyle=`rgba(255,255,255,${.3+.3*Math.sin(t/900+i)})`;oc.fillRect((i*97.3)%W,(i*53.7)%(hz*.9),1.6,1.6)}
+oc.strokeStyle='rgba(127,214,255,.25)';oc.lineWidth=1;for(let k=-14;k<=14;k++){oc.beginPath();oc.moveTo(W/2,hz);oc.lineTo(W/2+k*W*.32,H);oc.stroke()}
+for(let j=0;j<16;j++){const u=((j+(t/1400)%1)/16)**2;oc.globalAlpha=.15+u*.5;oc.beginPath();oc.moveTo(0,hz+(H-hz)*u);oc.lineTo(W,hz+(H-hz)*u);oc.stroke()}oc.globalAlpha=1;
+for(let i=0;i<9;i++){const x=W*(i+.5)/9,th=hz*(.25+.5*((i*37)%10)/10),gg=oc.createLinearGradient(0,hz-th,0,hz);gg.addColorStop(0,'rgba(255,255,255,0)');gg.addColorStop(1,'rgba(160,220,255,.55)');oc.fillStyle=gg;oc.fillRect(x-5,hz-th,10,th);oc.fillStyle=`rgba(255,230,160,${.6+.4*Math.sin(t/600+i)})`;oc.fillRect(x-8,hz-th-3,16,3)}
+AV.forEach(a=>{a.x+=a.vx;a.y+=a.vy;if(a.x<.05||a.x>.95)a.vx*=-1;if(a.y<.47||a.y>.93)a.vy*=-1});
+if(tx!=null){SE.x+=(tx-SE.x)*.04;SE.y+=(ty-SE.y)*.04}
+const L=[...AV.map(a=>({x:a.x,y:a.y,t:a.t})),{x:SE.x,y:SE.y,t:myText||'ここにいるよ',me:1}].sort((a,b)=>a.y-b.y);
+L.forEach(a=>{const k=.3+(a.y-.42)*1.1,x=a.x*W,y=a.y*H+Math.sin(t/700+a.x*9)*3;df(x,y,k,a.me);bub(x,y,k,a.t,a.me)});
+oc.fillStyle='rgba(200,225,255,.8)';oc.font='700 11px "M PLUS Rounded 1c",sans-serif';oc.textAlign='center';oc.fillText('光の層 ― 光でできた、もうひとつの街（フィクション）',W/2,H*.17)})(0);
 </script></body></html>

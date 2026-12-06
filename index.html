@@ -1,215 +1,100 @@
-<!doctype html>
-<html lang="ja"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#05060F">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>ともしび</title>
-<meta name="theme-color" content="#0A0F22"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="ともしび">
-<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
-<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;800&display=swap" rel="stylesheet">
-<link href="https://api.mapbox.com/mapbox-gl-js/v3.9.0/mapbox-gl.css" rel="stylesheet">
-<script src="https://api.mapbox.com/mapbox-gl-js/v3.9.0/mapbox-gl.js"></script>
-<style>
-:root{--bg:#0A0F22;--panel:#141B38;--line:#26315F;--text:#F2F5FF;--sub:#8E9CC8;--gold:#FFC93C;--goldD:#D9A200;--ink:#3A2800;--blue:#5B8CFF;--green:#4FD18B;--pink:#FF7AA8;--sp:cubic-bezier(.34,1.56,.64,1)}
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font-family:"M PLUS Rounded 1c",sans-serif;font-weight:700;overflow:hidden;-webkit-user-select:none;user-select:none;overscroll-behavior:none;touch-action:manipulation}
-#map{position:absolute;inset:0}
-.btn{display:block;width:100%;height:58px;border:0;border-radius:18px;background:var(--gold);color:var(--ink);font:800 17px "M PLUS Rounded 1c";letter-spacing:.1em;box-shadow:0 5px 0 var(--goldD),0 12px 28px #ffc93c33;transition:transform .08s,box-shadow .08s}
-.btn:active{transform:translateY(4px);box-shadow:0 1px 0 var(--goldD)}
-.btn:disabled{background:var(--line);color:var(--sub);box-shadow:0 5px 0 #1B2347}
-.panel{background:rgba(18,25,54,.7);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:2px solid var(--line);border-bottom-width:5px;border-radius:22px;box-shadow:0 14px 40px #0008}
-#onb{position:fixed;inset:0;z-index:10;background:radial-gradient(circle at 50% 30%,#2b2346 0,var(--bg) 58%);display:flex;flex-direction:column;justify-content:center;padding:28px;transition:opacity .8s}
-#onb.out{opacity:0;pointer-events:none}
-#onb>*{position:relative;z-index:1}
-.star{position:absolute!important;border-radius:50%;background:#fff;animation:tw 3s ease-in-out infinite}
-@keyframes tw{50%{opacity:.1;transform:scale(.5)}}
-#onb h1{margin:6px 0;font-size:31px;font-weight:800;text-align:center}
-#onb p{margin:0 0 20px;color:var(--sub);font-size:14px;text-align:center}
-#stage{height:190px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end}
-#pv{margin-bottom:10px;transform:scale(0);transition:transform .35s var(--sp)}#pv.on{transform:scale(1)}
-.field{display:flex;align-items:flex-end;padding:16px;margin-bottom:22px;transition:border-color .2s}
-.field.on{border-color:var(--gold)}
-.field input{flex:1;background:none;border:0;outline:0;color:var(--text);font:700 18px "M PLUS Rounded 1c";min-width:0;-webkit-user-select:text;user-select:text}
-.field span{color:var(--sub);font-size:12px}
-.fl{animation:fl 3.6s ease-in-out infinite}@keyframes fl{50%{transform:translateY(-10px)}}
-.eyes{animation:bl 4.5s infinite;transform-box:fill-box;transform-origin:center}@keyframes bl{0%,92%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}
-.glow{animation:br 2.8s ease-in-out infinite;transform-box:fill-box;transform-origin:center}@keyframes br{50%{transform:scale(1.18);opacity:.7}}
-#flash{position:fixed;left:50%;top:44%;width:60px;height:60px;margin:-30px;border-radius:50%;background:radial-gradient(#fff,#ffd56a 40%,#ffc93c00 70%);z-index:11;pointer-events:none;transform:scale(0)}
-#flash.on{animation:fx 1.1s ease-out}@keyframes fx{30%{opacity:1}100%{transform:scale(40);opacity:0}}
-.hud{transition:transform .8s var(--sp),opacity .6s}.hide{transform:translateY(40px);opacity:0}#top.hide{transform:translateY(-40px)}
-#top{position:fixed;z-index:5;left:14px;right:14px;top:calc(env(safe-area-inset-top) + 14px);display:flex;justify-content:space-between;pointer-events:none}
-.chip{display:flex;align-items:center;gap:6px;height:40px;padding:0 14px;border-radius:14px;background:var(--panel);border:2px solid var(--line);border-bottom:4px solid var(--c,var(--line));font-weight:800;font-size:15px;box-shadow:0 8px 20px #0006}
-.chip small{color:var(--sub);font-size:11px}.bump{animation:bp .4s var(--sp)}@keyframes bp{40%{transform:scale(1.25)}}
-#nav{position:fixed;z-index:6;left:14px;right:14px;bottom:calc(env(safe-area-inset-bottom) + 16px);display:flex;padding:6px}
-#ind{position:absolute;left:6px;top:6px;bottom:6px;width:calc((100% - 12px)/5);border-radius:16px;background:var(--gold);box-shadow:0 4px 0 var(--goldD);transform:translateX(calc(var(--i,0)*100%));transition:transform .45s var(--sp)}
-#nav button{position:relative;flex:1;height:54px;border:0;background:none;color:var(--sub);font:800 11px "M PLUS Rounded 1c";display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;transition:color .2s}
-#nav button.on{color:var(--ink)}#nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-.sheet{position:fixed;z-index:4;left:14px;right:14px;bottom:calc(env(safe-area-inset-bottom) + 96px);padding:16px;opacity:0;transform:translateY(30px) scale(.96);pointer-events:none;transition:all .4s var(--sp)}
-.sheet.on{opacity:1;transform:none;pointer-events:auto}
-.sw{display:flex;gap:14px;margin-top:12px}.sw i{width:46px;height:46px;border-radius:50%;border:4px solid transparent;transition:transform .25s var(--sp)}.sw i.on{border-color:#fff;transform:scale(1.15)}
-.row{display:flex;justify-content:space-between;font-size:13px;margin-top:12px}.bar{height:10px;border-radius:5px;background:var(--line);margin-top:5px;overflow:hidden}.bar b{display:block;height:10px;border-radius:5px;transition:width 1.2s var(--sp)}
-.mk{display:flex;flex-direction:column;align-items:center;cursor:pointer}
-.bb{background:#fff;color:var(--ink);font-size:12px;padding:7px 12px;border-radius:14px;box-shadow:0 3px 0 #C9D1EA;white-space:nowrap;position:relative;margin-bottom:6px;animation:pop .6s var(--sp) backwards}
-.bb.me{background:var(--gold);box-shadow:0 3px 0 var(--goldD)}@keyframes pop{from{transform:scale(0)}}
-.bb:after{content:"";position:absolute;left:50%;bottom:-5px;width:10px;height:10px;background:inherit;transform:translateX(-50%) rotate(45deg);border-radius:2px}
-.fw{position:relative;animation:fl 3.2s ease-in-out infinite;animation-delay:var(--d,0s)}
-.ring{position:absolute;left:50%;bottom:6px;width:60px;height:60px;margin-left:-30px;border-radius:50%;border:2px solid #ffc93c;animation:rg 3s ease-out infinite;opacity:0}.r2{animation-delay:1.5s}@keyframes rg{from{transform:scale(.3);opacity:.8}to{transform:scale(2.6);opacity:0}}
-.fx{position:absolute;left:50%;top:-6px;font-size:13px;font-weight:800;color:var(--gold);white-space:nowrap;pointer-events:none;animation:up 1.2s ease-out forwards}@keyframes up{to{transform:translate(-50%,-70px);opacity:0}}
-.rp{width:20px;height:20px;border-radius:50%;border:3px solid var(--c);animation:rp .9s ease-out forwards;pointer-events:none}@keyframes rp{to{transform:scale(7);opacity:0}}
-.cf{position:fixed;left:50%;bottom:30%;width:9px;height:14px;border-radius:2px;z-index:20;pointer-events:none;animation:cf 1.4s cubic-bezier(.2,.8,.4,1) forwards}@keyframes cf{to{transform:translate(var(--x),var(--y)) rotate(var(--r));opacity:0}}
-.heart{border:0;background:none;color:var(--sub);font:800 14px "M PLUS Rounded 1c";display:flex;gap:6px;align-items:center;padding:8px 0}.heart svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4}.heart.on{color:var(--pink)}.heart.on svg{fill:var(--pink);animation:bp .45s var(--sp)}
-#pc{position:fixed;inset:0;z-index:3;pointer-events:none}
-#intro{position:fixed;inset:0;z-index:12;background:radial-gradient(circle at 50% 28%,#3a2a66,#0A0F22 62%);display:flex;flex-direction:column;padding:28px;padding-bottom:calc(env(safe-area-inset-bottom) + 28px);transition:opacity .7s}#intro.out{opacity:0;pointer-events:none}
-#ibox{min-height:150px}#ibox h2{margin:0 0 10px;font-size:29px;font-weight:800}#ibox p{margin:0;color:var(--sub);font-size:15px;line-height:1.8}#ibox.in{animation:up2 .6s var(--sp)}@keyframes up2{from{opacity:0;transform:translateY(24px)}}
-.dots{display:flex;gap:8px;margin:18px 0}.dots i{width:8px;height:8px;border-radius:4px;background:var(--line);transition:all .3s}.dots i.on{width:26px;background:var(--gold)}
-.vd{width:236px;border-radius:14px;overflow:hidden;border:3px solid var(--gold);box-shadow:0 10px 30px #000a,0 0 30px #ffc93c55;background:#000;position:relative}.vd .x{position:absolute;right:6px;top:6px;width:28px;height:28px;border:0;border-radius:50%;background:#000a;color:#fff;font-size:16px}
-.nw{padding:10px 0;border-top:1px solid var(--line)}.sheet{max-height:52vh;overflow:auto}
-.in2{width:100%;margin-top:12px;padding:14px;border-radius:14px;border:2px solid var(--line);background:#0d1330;color:var(--text);font:700 14px "M PLUS Rounded 1c";outline:0;-webkit-user-select:text;user-select:text}
-#map{transition:filter 1.2s,transform 1.2s}#map.fade{filter:blur(14px) brightness(.4);transform:scale(1.08)}
-#oz{position:fixed;inset:0;z-index:2;opacity:0;pointer-events:none;transition:opacity 1.2s}#oz.on{opacity:1;pointer-events:auto}
-.deep .fw{animation:br6 6s ease-in-out infinite;animation-delay:var(--b,0s)}@keyframes br6{50%{transform:scale(1.08)}}
-.dawnm .fw{filter:brightness(1.6) drop-shadow(0 0 14px #ffd98a)}
-#dawn{position:fixed;inset:0;z-index:9;background:radial-gradient(circle at 50% 62%,#ffd98a,#ffd98a00 72%);opacity:0;pointer-events:none;display:flex;align-items:center;justify-content:center}#dawn.on{animation:dw 2.8s ease-out}@keyframes dw{18%{opacity:.9}100%{opacity:0}}
-.dtx{font-weight:800;font-size:17px;color:#fff;text-shadow:0 2px 16px #000}
-#sos{position:fixed;inset:0;z-index:30;background:#000b;display:none;align-items:center;justify-content:center;padding:24px}#sos.on{display:flex}
-#js{position:fixed;z-index:6;left:22px;bottom:calc(env(safe-area-inset-bottom) + 112px);width:116px;height:116px;border-radius:50%;background:radial-gradient(#7fd6ff26,#7fd6ff08);border:2px solid #7fd6ff77;display:none;touch-action:none;box-shadow:0 0 28px #7fd6ff44,inset 0 0 20px #7fd6ff22}#js.on{display:block}
-#js i{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px;border-radius:50%;background:radial-gradient(#fff,#bfe9ff);box-shadow:0 0 20px #7fd6ff}
-#vg{position:fixed;inset:0;z-index:2;pointer-events:none;background:radial-gradient(circle at 50% 46%,transparent 52%,#04060ccc 100%)}
-.panel{border-color:#34447f;box-shadow:inset 0 1px 0 #ffffff22,0 14px 40px #000a,0 0 26px #5b8cff2e}
-.chip{box-shadow:0 8px 20px #0006,0 0 16px #5b8cff26;background:linear-gradient(#19214a,#121936)}
-.btn{background:linear-gradient(#ffd966,#ffc200)}.fw svg,.mk svg{filter:drop-shadow(0 0 10px #ffc93caa)}
-#onb h1,#ibox h2{background:linear-gradient(#fff,#ffd98a);-webkit-background-clip:text;background-clip:text;color:transparent}
-.mapboxgl-ctrl-logo{display:none!important}#err{position:fixed;z-index:99;left:12px;right:12px;top:calc(env(safe-area-inset-top) + 8px);padding:12px 14px;border-radius:14px;background:#ff5b6e;color:#fff;font-size:12px;display:none}
-</style></head><body>
-<div id="map"></div><div id="err"></div>
-<canvas id="oz"></canvas><canvas id="pc"></canvas><div id="dawn"><div class="dtx">いま、みんなで夜明けを見ている</div></div>
-<button id="lyr" class="chip hud hide" style="position:fixed;z-index:5;left:14px;top:calc(env(safe-area-inset-top) + 64px);color:var(--text);font-family:inherit">現実の層</button>
-<div id="js"><i></i></div><div id="vg"></div><div id="sos"><div class="panel" style="padding:22px;max-width:340px;width:100%"><div style="font-size:19px;font-weight:800">ひとりで抱えないで</div><p style="color:var(--sub);font-size:13px;line-height:1.8;margin:8px 0 14px">つらいときは、人に頼っていいんだよ。この画面から誰かが駆けつけることはできません。命の危険があるときは、110か119へ。</p>
-<a class="btn" href="tel:0120279338" style="text-decoration:none;line-height:58px;text-align:center;font-size:14px">よりそいホットライン 0120-279-338</a><a class="btn" href="tel:0570783556" style="text-decoration:none;line-height:58px;text-align:center;font-size:14px;margin-top:12px">いのちの電話 0570-783-556</a>
-<p style="color:var(--sub);font-size:11px;margin:10px 0">番号や受付時間は、変わることがあります。</p><button id="sx" class="btn" style="background:var(--line);color:var(--text);box-shadow:0 5px 0 #1B2347">とじる</button></div></div>
-<div id="intro"><div style="flex:1;display:flex;align-items:center;justify-content:center"><div class="fl" id="imas"></div></div><div id="ibox"><h2 id="it"></h2><p id="ib"></p></div><div class="dots" id="dots"></div><button class="btn" id="ig"></button></div>
-<div id="onb"><div id="stage"><div id="pv" class="bb me"></div><div class="fl" id="mascot"></div></div><h1>いま、何してる？</h1><p>一言書くと、あなたの光が街に灯るよ</p>
-<div class="panel field" id="fd"><input id="st" maxlength="20" placeholder="夜勤明けのコーヒー" autocomplete="off"><span id="ct">0/20</span></div>
-<button class="btn" id="go" disabled>光を灯す</button><p style="margin:18px 0 0;font-size:12px;color:#5F6D9C">位置は約400mの区画までぼかされます</p></div>
-<div id="flash"></div>
-<div id="top" class="hud hide"><div class="chip" id="ck" style="--c:var(--gold);pointer-events:auto"><span id="clk" style="color:var(--gold)"></span><small>JST</small></div>
-<div style="display:flex;gap:8px"><div class="chip" style="--c:var(--pink)"><span id="ico"></span>7日</div><div class="chip" style="--c:var(--blue)"><span id="pt">240</span> pt</div></div></div>
-<div class="sheet panel" id="s1"><div class="row" style="margin:0"><b style="font-size:16px;font-weight:800">区画を塗る</b><span style="color:var(--sub)">今日あと <b id="left">3</b> 回</span></div><div class="sw" id="sw"></div><div style="margin-top:12px;font-size:12px;color:var(--sub)">地図の区画をタップして色をつけよう</div></div>
-<div class="sheet panel" id="s2"><div style="color:var(--sub);font-size:12px">今週の区画対抗ランニング</div><div style="font-size:17px;font-weight:800;margin:4px 0">先週より増えた距離で勝負</div><div id="rk"></div><button class="btn" id="join" style="margin-top:16px">参加する</button></div>
-<div class="sheet panel" id="s3"><div style="color:var(--sub);font-size:12px;margin-bottom:4px">ニュース · NHK</div><div id="nl"></div></div>
-<div class="sheet panel" id="s4"><b style="font-size:16px;font-weight:800">光のそばで動画を流す</b><div style="color:var(--sub);font-size:12px;margin-top:4px">YouTubeのURLを貼ると、あなたの光の上に小窓が出るよ</div><input class="in2" id="vu" placeholder="https://youtu.be/…"><button class="btn" id="vp" style="margin-top:14px">光のそばで流す</button></div>
-<div id="nav" class="panel hud hide"><i id="ind"></i>
-<button class="on"><svg viewBox="0 0 24 24"><path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg>地図</button>
-<button><svg viewBox="0 0 24 24"><path d="M12 3s6 6.500 6 11a6 6 0 0 1-12 0c0-4.500 6-11 6-11Z"/></svg>塗る</button>
-<button><svg viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0Zm4 9v4m-4 3h8M5 5H3v2a3 3 0 0 0 3 3m13-5h2v2a3 3 0 0 1-3 3"/></svg>選手権</button>
-<button><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4Z"/></svg>ニュース</button>
-<button><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="4"/><path d="M10 9.500v5l4-2.500Z"/></svg>動画</button></div>
-<script>
-const showErr=m=>{const e=document.getElementById('err');e.style.display='block';e.textContent=m;setTimeout(()=>e.style.display='none',9000)};
-addEventListener('error',e=>showErr('エラー: '+e.message));addEventListener('unhandledrejection',e=>showErr('エラー: '+(e.reason&&e.reason.message||e.reason)));
-if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
-if(typeof mapboxgl==='undefined')showErr('地図を読み込めません。通信を確認して、開き直してください');
-else mapboxgl.accessToken='pk.eyJ1IjoiZGFpY2hpLXAxMDAzIiwiYSI6ImNteGJrOXhxYTBxdWgzMG9mYm4yZnNrMmIifQ.LmEH22sG7UPdyW-Iir4eQQ';
-const $=id=>document.getElementById(id),STEP=.004,COL=['#5B8CFF','#4FD18B','#FFC93C','#FF7AA8'],V=n=>navigator.vibrate&&navigator.vibrate(n),sleep=t=>new Promise(r=>setTimeout(r,t));
-const face=m=>m==='h'?'<path d="M27 66q4-6 8 0M45 66q4-6 8 0" stroke="#3A2800" stroke-width="3" stroke-linecap="round" fill="none"/><path d="M32 72q8 10 16 0Z" fill="#3A2800"/>':m==='s'?'<path d="M27 67h8M45 67h8" stroke="#3A2800" stroke-width="3" stroke-linecap="round"/><circle cx="40" cy="76" r="2.5" fill="#3A2800"/>':m==='o'?'<circle cx="31" cy="66" r="5" fill="#fff"/><circle cx="31" cy="66" r="2.6" fill="#3A2800"/><circle cx="49" cy="66" r="5" fill="#fff"/><circle cx="49" cy="66" r="2.6" fill="#3A2800"/><ellipse cx="40" cy="77" rx="3" ry="4" fill="#3A2800"/>':'<g class="eyes"><circle cx="31" cy="66" r="3.4" fill="#3A2800"/><circle cx="49" cy="66" r="3.4" fill="#3A2800"/></g><path d="M34 74q6 6 12 0" stroke="#3A2800" stroke-width="3" stroke-linecap="round" fill="none"/>';
-const flame=(w,g=1,m='n')=>`<svg width="${w}" height="${w*1.25}" viewBox="0 0 80 100" style="overflow:visible"><defs><radialGradient id="gl" cx="50%" cy="60%" r="50%"><stop offset="0" stop-color="#FFC93C" stop-opacity=".6"/><stop offset="1" stop-color="#FFC93C" stop-opacity="0"/></radialGradient></defs>${g?'<circle class="glow" cx="40" cy="60" r="52" fill="url(#gl)"/>':''}<path d="M40 6C48 26 68 38 68 62a28 28 0 0 1-56 0C12 44 26 38 40 6Z" fill="#FFC93C"/><path d="M40 40C45 52 54 56 54 68a14 14 0 0 1-28 0c0-10 8-14 14-28Z" fill="#FFE9A0"/>${face(m)}<ellipse cx="25" cy="73" rx="4" ry="2.5" fill="#FF7AA8" opacity=".6"/><ellipse cx="55" cy="73" rx="4" ry="2.5" fill="#FF7AA8" opacity=".6"/></svg>`;
-$('mascot').innerHTML=flame(120);$('ico').innerHTML=flame(14,0);
-for(let i=0;i<46;i++){const s=document.createElement('i');s.className='star';const z=Math.random()*2.5+1;s.style.cssText=`left:${Math.random()*100}%;top:${Math.random()*100}%;width:${z}px;height:${z}px;animation-delay:${Math.random()*3}s;opacity:${Math.random()*.7+.2}`;$(i%2?'onb':'intro').prepend(s)}
-const st=$('st');st.oninput=()=>{const v=st.value.trim();$('ct').textContent=st.value.length+'/20';$('go').disabled=!v;$('fd').classList.toggle('on',!!st.value);$('pv').textContent=v;$('pv').classList.toggle('on',!!v)};
-const snap=v=>Math.round(v/STEP)*STEP;let myText='',me=[139.7,35.68],paint={},color=COL[0],left=3,pts=240,map,hearted=0;
-setInterval(()=>$('clk').textContent=new Date().toLocaleTimeString('ja-JP',{timeZone:'Asia/Tokyo',hour12:false}),1000);
-const locate=()=>new Promise(r=>{if(!navigator.geolocation)return r();navigator.geolocation.getCurrentPosition(p=>{me=[snap(p.coords.longitude),snap(p.coords.latitude)];r()},()=>r(),{timeout:2500,maximumAge:60000})});
-function cells(){const f=[];for(let i=-7;i<=7;i++)for(let j=-9;j<=9;j++){const x=me[0]+i*STEP*1.2,y=me[1]+j*STEP,id=i+'_'+j,c=paint[id];f.push({type:'Feature',properties:{id,color:c||(foot[id]?'#FFC93C':'#fff'),op:c?.4:(foot[id]?.1+.07*Math.min(foot[id],4):.015),p:c?1:0},geometry:{type:'Polygon',coordinates:[[[x,y],[x+STEP*1.2,y],[x+STEP*1.2,y+STEP],[x,y+STEP],[x,y]]]}})}return{type:'FeatureCollection',features:f}}
-function fx(el,t){const s=document.createElement('span');s.className='fx';s.textContent=t;el.appendChild(s);setTimeout(()=>s.remove(),1300)}
-function addPts(n){const a=pts;pts+=n;const t0=performance.now();const step=t=>{const k=Math.min(1,(t-t0)/600);$('pt').textContent=Math.round(a+(pts-a)*k);k<1&&requestAnimationFrame(step)};requestAnimationFrame(step);const c=$('pt').parentNode;c.classList.remove('bump');void c.offsetWidth;c.classList.add('bump')}
-const mk=(t,me,d)=>{const e=document.createElement('div');e.className='mk';e.innerHTML=`<div class="bb ${me?'me':''}" style="animation-delay:${d||0}s">${t}</div><div class="fw" style="--d:${d||0}s;--b:-${((Date.now()/1000)%6).toFixed(2)}s">${me?'<i class="ring"></i><i class="ring r2"></i>':''}${flame(me?54:34,me,me?(jh()<5?'s':'n'):'n')}</div>`;if(me)e.onclick=()=>selfTap(e);else e.onclick=()=>{V([20,30,20]);fx(e,'見てるよ');addPts(5)};return e};
-let demos=[];function place(){demos.forEach(m=>m.remove());demos=[[.012,.006,'看病の夜'],[-.014,.004,'朝ラン 5km'],[.006,-.012,'テスト勉強'],[-.008,-.01,'帰り道']].map(([dx,dy,t],i)=>new mapboxgl.Marker({element:mk(t,0,i*.4+1.2),anchor:'bottom'}).setLngLat([me[0]+dx,me[1]+dy]).addTo(map))}
-function ripple(lng,lat,c){const e=document.createElement('div');e.className='rp';e.style.setProperty('--c',c);const m=new mapboxgl.Marker({element:e}).setLngLat([lng,lat]).addTo(map);setTimeout(()=>m.remove(),950)}
-function initMap(){if(typeof mapboxgl==='undefined'){$('top').classList.remove('hide');$('nav').classList.remove('hide');$('lyr').classList.remove('hide');return}map=new mapboxgl.Map({container:'map',style:'mapbox://styles/mapbox/dark-v11',center:[137.5,37.2],zoom:4.2,pitch:0,attributionControl:false,projection:'globe'});
-map.addControl(new mapboxgl.AttributionControl({compact:true}),'top-left');
-map.on('style.load',()=>{map.setFog({color:'#0A0F22','high-color':'#1b2552','horizon-blend':.08,'space-color':'#04060e','star-intensity':.7});theme()});setInterval(()=>map&&map.isStyleLoaded()&&theme(),600000);
-map.on('load',async()=>{map.addSource('c',{type:'geojson',data:cells()});
-map.addLayer({id:'b3d',type:'fill-extrusion',source:'composite','source-layer':'building',filter:['==','extrude','true'],minzoom:14,paint:{'fill-extrusion-color':'#1d2850','fill-extrusion-height':['get','height'],'fill-extrusion-base':['get','min_height'],'fill-extrusion-opacity':.8}});
-map.addLayer({id:'fill',type:'fill',source:'c',paint:{'fill-color':['get','color'],'fill-opacity':['get','op']}});
-map.addLayer({id:'glow',type:'line',source:'c',filter:['==',['get','p'],1],paint:{'line-color':['get','color'],'line-width':4,'line-blur':4,'line-opacity':.7}});
-map.addLayer({id:'ln',type:'line',source:'c',paint:{'line-color':'#7fd6ff','line-opacity':.14}});
-map.on('click','fill',e=>{if(tab!==1)return;if(left<=0){V(80);fx($('s1'),'今日はおしまい');return}const id=e.features[0].properties.id;if(paint[id]===color)return;paint[id]=color;left--;$('left').textContent=left;map.getSource('c').setData(cells());ripple(e.lngLat.lng,e.lngLat.lat,color);V(25);addPts(10)});
-await sleep(500);new mapboxgl.Marker({element:mk(myText,1),anchor:'bottom'}).setLngLat(me).addTo(map);place();
-map.flyTo({center:me,zoom:14.8,pitch:58,bearing:-20,duration:6000,essential:true,curve:1.6});$('top').classList.remove('hide');$('nav').classList.remove('hide');$('lyr').classList.remove('hide')})}
-$('go').onclick=async()=>{myText=$('st').value.trim();V(40);news();$('flash').classList.add('on');$('go').disabled=true;await Promise.all([locate(),sleep(1000)]);$('onb').classList.add('out');initMap();setTimeout(()=>$('onb').remove(),900)};
-COL.forEach((c,i)=>{const d=document.createElement('i');d.style.background=c;d.className=i?'':'on';d.onclick=()=>{color=c;V(8);[...$('sw').children].forEach(x=>x.classList.remove('on'));d.classList.add('on')};$('sw').appendChild(d)});
-const RK=[['北区三丁目',.86,'#4FD18B'],['緑ヶ丘',.64,'#5B8CFF'],['あなたの区画',.48,'#FFC93C']];
-$('rk').innerHTML=RK.map(([n,w,c],i)=>`<div class="row"><span>${i+1}位 ${n}</span><span style="color:var(--sub)">+${Math.round(w*25)} km</span></div><div class="bar"><b style="width:0;background:${c}"></b></div>`).join('');
-let tab=0;[...$('nav').querySelectorAll('button')].forEach((b,i)=>b.onclick=()=>{tab=i;V(10);$('nav').style.setProperty('--i',i);$('ind').style.setProperty('--i',i);
-[...$('nav').querySelectorAll('button')].forEach((x,j)=>x.classList.toggle('on',i===j));['s1','s2','s3','s4'].forEach((s,j)=>$(s).classList.toggle('on',i===j+1));
-if(i===2)setTimeout(()=>$('rk').querySelectorAll('b').forEach((x,k)=>x.style.width=RK[k][1]*100+'%'),120);else $('rk').querySelectorAll('b').forEach(x=>x.style.width=0)});
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;500;700&family=M+PLUS+Rounded+1c:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
 
-$('join').onclick=()=>{V([30,40,30]);addPts(20);const cs=[...COL,'#fff'];for(let i=0;i<28;i++){const c=document.createElement('i');c.className='cf';const a=Math.random()*Math.PI-Math.PI;c.style.cssText=`background:${cs[i%5]};--x:${Math.cos(a)*(90+Math.random()*150)}px;--y:${Math.sin(a)*(120+Math.random()*190)}px;--r:${Math.random()*720}deg;margin-left:${Math.random()*40-20}px`;document.body.appendChild(c);setTimeout(()=>c.remove(),1500)}};
+<canvas id="bg-canvas"></canvas>
 
-const PAL=h=>h<4||h>=21?['#141a38','#0b2a5a','#153a3a','#3a3f78']:h<7?['#2a2146','#3a2f6e','#2e4a4a','#7a5a8a']:h<16?['#3b4f86','#2a6fb0','#3f8a6a','#6c80b8']:['#2e2250','#5a3d8f','#3a4a5c','#b0709a'];
-function theme(){const h=(+new Date().toLocaleString('en-GB',{timeZone:'Asia/Tokyo',hour:'2-digit',hour12:false}))%24,[l,w,p,r]=PAL(h);
-map.getStyle().layers.forEach(y=>{try{const i=y.id;if(y.type==='background')map.setPaintProperty(i,'background-color',l);
-else if(y.type==='fill'&&/water/.test(i))map.setPaintProperty(i,'fill-color',w);
-else if(y.type==='fill'&&/park|landuse|wood|grass|national/.test(i))map.setPaintProperty(i,'fill-color',p);
-else if(y.type==='line'&&/^(road|bridge|tunnel)/.test(i)&&!/case|oneway|link/.test(i))map.setPaintProperty(i,'line-color',r);
-else if(y.type==='symbol'&&y.layout&&y.layout['text-field'])map.setLayoutProperty(i,'text-field',['coalesce',['get','name_ja'],['get','name']])}catch(e){}})}
-const SL=[['夜は、ひとりじゃない','眠れない夜も、夜勤の帰り道も。同じ時間を過ごす誰かの光が、街に灯ってるよ。'],['光で、気配を感じる','いま何してるかを一言だけ。チャットもプロフィールもなし。光をタップして「見てるよ」を届けよう。'],['街を、みんなで染めよう','区画を色で染めて、ランニングで街どうし競って、ニュースや動画もそっと共有。']];let si=0;
-function slide(){$('it').textContent=SL[si][0];$('ib').textContent=SL[si][1];$('ig').textContent=si<2?'つぎへ':'はじめる';[...$('dots').children].forEach((d,k)=>d.classList.toggle('on',k===si));const b=$('ibox');b.classList.remove('in');void b.offsetWidth;b.classList.add('in')}
-$('dots').innerHTML='<i></i><i></i><i></i>';$('imas').innerHTML=flame(150);$('ig').onclick=()=>{V(15);if(si<2){si++;slide()}else{$('intro').classList.add('out');setTimeout(()=>$('intro').remove(),800)}};slide();
-const pc=$('pc'),px=pc.getContext('2d'),PS=[];const rs=()=>{pc.width=innerWidth;pc.height=innerHeight};rs();addEventListener('resize',rs);
-for(let i=0;i<46;i++)PS.push({x:Math.random()*innerWidth,y:Math.random()*innerHeight,r:Math.random()*1.8+.6,v:Math.random()*.4+.15,c:i%3?'255,201,60':'127,214,255',p:Math.random()*6});
-(function lp(t){px.clearRect(0,0,pc.width,pc.height);PS.forEach(o=>{o.y-=o.v;o.x+=Math.sin(t/1800+o.p)*.25;if(o.y<-5){o.y=pc.height+5;o.x=Math.random()*pc.width}px.fillStyle=`rgba(${o.c},${.35+.35*Math.sin(t/700+o.p)})`;px.beginPath();px.arc(o.x,o.y,o.r,0,7);px.fill()});requestAnimationFrame(lp)})(0);
-const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const NEWS0=[['明け方にかけて関東で冷え込み、霜に注意','https://www.jma.go.jp/'],['全国の天気と防災情報はこちら','https://www.jma.go.jp/']];
-async function news(){let it=NEWS0;try{const r=await fetch('https://api.rss2json.com/v1/api.json?rss_url='+encodeURIComponent('https://www3.nhk.or.jp/rss/news/cat0.xml'));const j=await r.json();if(j.items&&j.items.length)it=j.items.slice(0,4).map(x=>[x.title,x.link])}catch(e){}
-$('nl').innerHTML=it.map(([t,l],i)=>`<div class="nw"><a href="${esc(l)}" target="_blank" rel="noopener" style="color:var(--text);text-decoration:none;font-size:14px;line-height:1.5;display:block">${esc(t)}</a><button class="heart"><svg viewBox="0 0 24 24"><path d="M12 21s-8-5.200-8-11a4.600 4.600 0 0 1 8-3 4.600 4.600 0 0 1 8 3c0 5.800-8 11-8 11Z"/></svg><span>${20+i*7}</span></button></div>`).join('');
-$('nl').querySelectorAll('.heart').forEach(b=>b.onclick=()=>{b.classList.toggle('on');const s=b.querySelector('span');s.textContent=+s.textContent+(b.classList.contains('on')?1:-1);V(20)})}
-let vm;$('vp').onclick=()=>{const m=$('vu').value.match(/(?:v=|youtu\.be\/|shorts\/|embed\/)([\w-]{11})/);if(!m)return showErr('YouTubeのURLを入れてね');if(!map)return;vm&&vm.remove();const e=document.createElement('div');e.className='vd';
-e.innerHTML=`<iframe width="100%" height="132" src="https://www.youtube-nocookie.com/embed/${m[1]}?autoplay=1&playsinline=1" allow="autoplay;encrypted-media;picture-in-picture" allowfullscreen style="border:0;display:block"></iframe><button class="x">×</button>`;
-e.querySelector('.x').onclick=()=>{vm.remove();vm=null};vm=new mapboxgl.Marker({element:e,anchor:'bottom',offset:[0,-118]}).setLngLat(me).addTo(map);map.easeTo({pitch:40,duration:900});V(30)};
+<!-- オンボーディング -->
+<div id="onboarding">
+  <div class="ob-slide active" data-index="0">
+    <div class="asset-stage" id="asset-1"></div>
+    <h1 class="ob-title">夜は、ひとりじゃない</h1>
+    <p class="ob-sub">あなたの光が、地図に灯る</p>
+  </div>
+  <div class="ob-slide" data-index="1">
+    <div class="asset-stage" id="asset-2"></div>
+    <h1 class="ob-title">光で、気配を感じる</h1>
+    <p class="ob-sub">言葉はいらない。ただ、そこにいるだけ</p>
+  </div>
+  <div class="ob-slide" data-index="2">
+    <div class="asset-stage" id="asset-3"></div>
+    <h1 class="ob-title">街を、みんなで染めよう</h1>
+    <p class="ob-sub">光の層で、地球が目を覚ます</p>
+  </div>
+  <div class="ob-dots">
+    <span class="ob-dot active"></span>
+    <span class="ob-dot"></span>
+    <span class="ob-dot"></span>
+  </div>
+  <button class="ob-next" id="ob-next">次へ</button>
+</div>
 
-const jh=()=>(+new Date().toLocaleString('en-GB',{timeZone:'Asia/Tokyo',hour:'2-digit',hour12:false}))%24,foot={'0_0':1};
-let taps=[];function selfTap(e){const n=Date.now();taps=taps.filter(x=>n-x<900);taps.push(n);if(taps.length>=3){taps=[];V([60,80,60]);$('sos').classList.add('on')}else{V(15);foot['0_0']++;fx(e,'ここにいるよ');map&&map.getSource('c')&&map.getSource('c').setData(cells())}}
-$('sx').onclick=()=>$('sos').classList.remove('on');
-function ritual(){const d=$('dawn');d.classList.remove('on');void d.offsetWidth;d.classList.add('on');document.body.classList.add('dawnm');setTimeout(()=>document.body.classList.remove('dawnm'),2800);V([30,50,80])}
-$('ck').onclick=ritual;
-setInterval(()=>{const d=new Date(new Date().toLocaleString('en-US',{timeZone:'Asia/Tokyo'}));if(d.getHours()===5&&!d.getMinutes()&&!d.getSeconds())ritual();document.body.classList.toggle('deep',d.getHours()<5)},1000);
-function dust(){const cs=['#FFC93C','#7fd6ff','#fff'];for(let i=0;i<40;i++){const c=document.createElement('i');c.className='cf';const a=Math.random()*6.28,r=60+Math.random()*180;c.style.cssText=`left:50%;bottom:50%;width:6px;height:6px;border-radius:50%;background:${cs[i%3]};--x:${Math.cos(a)*r}px;--y:${Math.sin(a)*r}px;--r:0deg`;document.body.appendChild(c);setTimeout(()=>c.remove(),1500)}}
-const oz=$('oz'),oc=oz.getContext('2d'),FP=new Path2D('M40 6C48 26 68 38 68 62a28 28 0 0 1-56 0C12 44 26 38 40 6Z');
-let ozOn=0,lock=0,warp=0,arr=1,SX=0,SZ=0,A=0,JX=0,JY=0;const ozr=()=>{oz.width=innerWidth;oz.height=innerHeight};ozr();addEventListener('resize',ozr);
-const NM=['看病の夜','朝ラン','帰り道','テスト勉強','夜勤明け','眠れない'],AV=[...Array(22)].map((_,i)=>{const r=300+Math.random()*1800,th=Math.random()*6.28;return{x:Math.cos(th)*r,z:Math.sin(th)*r,a:Math.random()*6.28,t:NM[i%6]}});
-const hs=(i,j)=>{const s=Math.sin(i*127.1+j*311.7)*43758.5453;return s-Math.floor(s)};
-const jsE=$('js'),kn=jsE.firstElementChild;
-const jm=e=>{const r=jsE.getBoundingClientRect(),q=e.touches?e.touches[0]:e,dx=q.clientX-(r.left+r.width/2),dy=q.clientY-(r.top+r.height/2),d=Math.min(1,Math.hypot(dx,dy)/45),an=Math.atan2(dy,dx);JX=Math.cos(an)*d;JY=Math.sin(an)*d;kn.style.transform=`translate(${JX*40}px,${JY*40}px)`;e.preventDefault()},je=()=>{JX=JY=0;kn.style.transform=''};
-['touchstart','touchmove'].forEach(n=>jsE.addEventListener(n,jm,{passive:false}));jsE.addEventListener('touchend',je);jsE.addEventListener('touchcancel',je);
-function enterOZ(){if(lock||!map)return;lock=1;V([20,40,60]);dust();$('lyr').textContent='飛んでいます…';
-map.flyTo({center:[137.5,35.5],zoom:1.5,pitch:0,bearing:0,duration:2000,essential:true});
-setTimeout(()=>map.flyTo({zoom:.3,duration:1600,essential:true}),1900);
-setTimeout(()=>{ozOn=1;oz.classList.add('on');$('map').classList.add('fade');$('js').classList.add('on');warp=1;arr=0;SX=SZ=A=0;V([40,60,40])},2900);
-setTimeout(()=>{lock=0;$('lyr').textContent='光の層'},6000)}
-function exitOZ(){if(lock)return;lock=1;ozOn=0;V([30,40]);dust();oz.classList.remove('on');$('js').classList.remove('on');$('map').classList.remove('fade');$('lyr').textContent='戻っています…';
-map.flyTo({center:me,zoom:14.8,pitch:58,bearing:-20,duration:4500,essential:true});setTimeout(()=>{lock=0;$('lyr').textContent='現実の層'},4600)}
-$('lyr').onclick=()=>ozOn?exitOZ():enterOZ();
-function df(x,y,k,me){oc.save();oc.translate(x,y);oc.scale(k,k);oc.translate(-40,-92);if(me){const r=oc.createRadialGradient(40,62,0,40,62,80);r.addColorStop(0,'rgba(255,201,60,.75)');r.addColorStop(1,'rgba(255,201,60,0)');oc.fillStyle=r;oc.fillRect(-50,-30,180,180)}oc.fillStyle=me?'#FFC93C':'#FFE9A0';oc.fill(FP);oc.fillStyle='#3A2800';oc.beginPath();oc.arc(31,66,3.4,0,7);oc.arc(49,66,3.4,0,7);oc.fill();oc.restore()}
-function bub(x,y,k,s,me){oc.font=`700 ${Math.max(10,Math.min(15,k*9))}px "M PLUS Rounded 1c",sans-serif`;const w=oc.measureText(s).width+16,h=Math.max(20,Math.min(28,k*14)),by=y-84*k-h-6;oc.fillStyle=me?'#FFC93C':'#fff';oc.beginPath();oc.roundRect(x-w/2,by,w,h,10);oc.fill();oc.fillStyle='#3A2800';oc.textAlign='center';oc.fillText(s,x,by+h*.68)}
-(function ozl(t){requestAnimationFrame(ozl);if(!ozOn&&!oz.classList.contains('on'))return;const W=oz.width,H=oz.height,hz=H*.4,F=W*.95,Pl=PAL(jh());
-A+=JX*.035;const sp=-JY*8;SX=Math.max(-2600,Math.min(2600,SX+Math.sin(A)*sp));SZ=Math.max(-2600,Math.min(2600,SZ+Math.cos(A)*sp));
-arr=Math.min(1,arr+.007);const e=1-(1-arr)**3,CH=90+1100*(1-e)**2,cx=SX-Math.sin(A)*150,cz=SZ-Math.cos(A)*150,sa=Math.sin(A),ca=Math.cos(A);
-const rz=(x,z)=>(x-cx)*sa+(z-cz)*ca,pj=(x,z,h=0)=>{const dx=x-cx,dz=z-cz,r=dx*sa+dz*ca;if(r<20)return null;const s=F/r;return{x:W/2+(dx*ca-dz*sa)*s,y:hz+(CH-h)*s,s,r}};
-let g=oc.createLinearGradient(0,0,0,hz);g.addColorStop(0,'#03050b');g.addColorStop(1,Pl[1]);oc.fillStyle=g;oc.fillRect(0,0,W,hz);
-g=oc.createLinearGradient(0,hz,0,H);g.addColorStop(0,Pl[0]);g.addColorStop(1,'#04060d');oc.fillStyle=g;oc.fillRect(0,hz,W,H-hz);
-for(let i=0;i<70;i++){oc.fillStyle=`rgba(255,255,255,${.25+.35*Math.sin(t/900+i)})`;oc.fillRect((i*97.3+A*60)%W,(i*53.7)%(hz*.95),1.6,1.6)}
-g=oc.createRadialGradient(W*.76,hz*.42,0,W*.76,hz*.42,60);g.addColorStop(0,'#8fd0ff');g.addColorStop(.35,'#2a6fb0');g.addColorStop(1,'rgba(42,111,176,0)');oc.fillStyle=g;oc.fillRect(W*.76-70,hz*.42-70,140,140);
-oc.strokeStyle='rgba(127,214,255,.4)';oc.lineWidth=1;const G=200,R=2200;
-const sg=(x1,z1,x2,z2)=>{let r1=rz(x1,z1),r2=rz(x2,z2);if(r1<20&&r2<20)return;if(r1<20){const k=(20-r1)/(r2-r1);x1+=(x2-x1)*k;z1+=(z2-z1)*k}else if(r2<20){const k=(20-r2)/(r1-r2);x2+=(x1-x2)*k;z2+=(z1-z2)*k}const a=pj(x1,z1),b=pj(x2,z2);if(a&&b){oc.beginPath();oc.moveTo(a.x,a.y);oc.lineTo(b.x,b.y);oc.stroke()}};
-for(let x=Math.floor((cx-R)/G)*G;x<cx+R;x+=G)sg(x,cz-R,x,cz+R);for(let z=Math.floor((cz-R)/G)*G;z<cz+R;z+=G)sg(cx-R,z,cx+R,z);
-g=oc.createLinearGradient(0,hz,0,hz+H*.2);g.addColorStop(0,Pl[1]);g.addColorStop(1,'rgba(0,0,0,0)');oc.fillStyle=g;oc.fillRect(0,hz,W,H*.2);
-const O=[];const TS=700,ci=Math.floor(cx/TS),cj=Math.floor(cz/TS);
-for(let i=ci-4;i<=ci+4;i++)for(let j=cj-4;j<=cj+4;j++){const x=i*TS+hs(i,j)*400,z=j*TS+hs(j,i)*400;if(Math.hypot(x-SX,z-SZ)<200)continue;O.push({k:0,x,z,h:160+hs(i+9,j)*760,r:rz(x,z)})}
-AV.forEach(a=>{a.a+=(Math.random()-.5)*.08;a.x+=Math.sin(a.a)*1.4;a.z+=Math.cos(a.a)*1.4;const d=Math.hypot(a.x,a.z);if(d>2400){a.a+=3.14}O.push({k:1,x:a.x,z:a.z,t:a.t,r:rz(a.x,a.z)})});
-O.push({k:2,x:SX,z:SZ,t:myText||'ここにいるよ',r:rz(SX,SZ)});O.sort((a,b)=>b.r-a.r);
-O.forEach(o=>{const p=pj(o.x,o.z);if(!p)return;oc.globalAlpha=Math.max(0,Math.min(1,1.4-o.r/2400));
-if(o.k===0){const q=pj(o.x,o.z,o.h),w=44*p.s;if(!q)return;const gg=oc.createLinearGradient(0,q.y,0,p.y);gg.addColorStop(0,'rgba(255,255,255,.95)');gg.addColorStop(1,'rgba(90,170,255,.35)');oc.fillStyle=gg;oc.fillRect(p.x-w/2,q.y,w,p.y-q.y);oc.fillStyle=`rgba(255,226,150,${.7+.3*Math.sin(t/500+o.x)})`;oc.beginPath();oc.arc(q.x,q.y,Math.max(2,w*.8),0,7);oc.fill()}
-else{const k=130/84*p.s;df(p.x,p.y,k,o.k===2);if(o.r<1100||o.k===2)bub(p.x,p.y,k,o.t,o.k===2)}});oc.globalAlpha=1;
-if(warp>0){warp=Math.max(0,warp-.012);oc.strokeStyle=`rgba(200,230,255,${warp})`;oc.lineWidth=2;for(let i=0;i<110;i++){const an=i*2.399,r0=(1-warp)*W*.9*((i%7)+1)/7,r1=r0+W*.35*warp;oc.beginPath();oc.moveTo(W/2+Math.cos(an)*r0,H*.45+Math.sin(an)*r0);oc.lineTo(W/2+Math.cos(an)*r1,H*.45+Math.sin(an)*r1);oc.stroke()}}
-oc.fillStyle='rgba(200,225,255,.85)';oc.font='700 11px "M PLUS Rounded 1c",sans-serif';oc.textAlign='center';oc.fillText('光の層 ― 光でできた、もうひとつの街（フィクション）',W/2,H*.11);
-oc.fillStyle='rgba(200,225,255,.5)';oc.fillText('左のスティックで移動',W/2,H*.135)})(0);
-</script></body></html>
+<!-- 入力 -->
+<div id="input-screen">
+  <div class="input-card">
+    <div class="asset-stage small" id="asset-input"></div>
+    <h2>いま、何してる？</h2>
+    <p class="input-sub">20文字で、あなたの光になる</p>
+    <div class="input-wrap">
+      <input id="activity-input" type="text" maxlength="20" placeholder="例：夜勤明けのコーヒー" autocomplete="off">
+      <span id="char-count">0 / 20</span>
+    </div>
+    <button id="light-btn" disabled>光を灯す</button>
+  </div>
+</div>
+
+<!-- ズーム演出 -->
+<div id="zoom-anim"><div class="zoom-orb"></div></div>
+
+<!-- 現実の層（地図） -->
+<div id="map-screen">
+  <div class="map-bg" id="map-bg"><div class="map-grid"></div></div>
+  <div id="map-flames"></div>
+  <div class="hud-top">
+    <div class="clock" id="jst-clock">--:--:--</div>
+    <div class="presence">いま、<span id="presence-count">0</span>人の光</div>
+  </div>
+  <div class="hud-stats">
+    <div class="stat"><span id="stat-points">0</span> pt</div>
+    <div class="stat"><span id="stat-streak">1</span>日連続</div>
+  </div>
+  <button id="layer-btn">光の層へ</button>
+</div>
+
+<!-- 光の層（OZ） -->
+<div id="light-screen">
+  <div class="light-world" id="light-world">
+    <div id="whale-container"></div>
+    <div id="light-flames"></div>
+  </div>
+  <div class="light-hud">
+    <button id="back-btn">← 現実の層</button>
+    <div class="light-title">O Z</div>
+  </div>
+  <div class="light-hint">ドラッグして、光の街を歩く</div>
+</div>
+
+<!-- 遷移演出 -->
+<div id="transition-overlay">
+  <canvas id="transition-canvas"></canvas>
+  <div class="transition-text" id="transition-text">光の層へ</div>
+</div>
+
+<div id="toast-container"></div>
+
+<script src="app.js" defer></script>
+</body>
+</html>

@@ -70,12 +70,19 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font-famil
 #dawn{position:fixed;inset:0;z-index:9;background:radial-gradient(circle at 50% 62%,#ffd98a,#ffd98a00 72%);opacity:0;pointer-events:none;display:flex;align-items:center;justify-content:center}#dawn.on{animation:dw 2.8s ease-out}@keyframes dw{18%{opacity:.9}100%{opacity:0}}
 .dtx{font-weight:800;font-size:17px;color:#fff;text-shadow:0 2px 16px #000}
 #sos{position:fixed;inset:0;z-index:30;background:#000b;display:none;align-items:center;justify-content:center;padding:24px}#sos.on{display:flex}
+#js{position:fixed;z-index:6;left:22px;bottom:calc(env(safe-area-inset-bottom) + 112px);width:116px;height:116px;border-radius:50%;background:radial-gradient(#7fd6ff26,#7fd6ff08);border:2px solid #7fd6ff77;display:none;touch-action:none;box-shadow:0 0 28px #7fd6ff44,inset 0 0 20px #7fd6ff22}#js.on{display:block}
+#js i{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px;border-radius:50%;background:radial-gradient(#fff,#bfe9ff);box-shadow:0 0 20px #7fd6ff}
+#vg{position:fixed;inset:0;z-index:2;pointer-events:none;background:radial-gradient(circle at 50% 46%,transparent 52%,#04060ccc 100%)}
+.panel{border-color:#34447f;box-shadow:inset 0 1px 0 #ffffff22,0 14px 40px #000a,0 0 26px #5b8cff2e}
+.chip{box-shadow:0 8px 20px #0006,0 0 16px #5b8cff26;background:linear-gradient(#19214a,#121936)}
+.btn{background:linear-gradient(#ffd966,#ffc200)}.fw svg,.mk svg{filter:drop-shadow(0 0 10px #ffc93caa)}
+#onb h1,#ibox h2{background:linear-gradient(#fff,#ffd98a);-webkit-background-clip:text;background-clip:text;color:transparent}
 .mapboxgl-ctrl-logo{display:none!important}#err{position:fixed;z-index:99;left:12px;right:12px;top:calc(env(safe-area-inset-top) + 8px);padding:12px 14px;border-radius:14px;background:#ff5b6e;color:#fff;font-size:12px;display:none}
 </style></head><body>
 <div id="map"></div><div id="err"></div>
 <canvas id="oz"></canvas><canvas id="pc"></canvas><div id="dawn"><div class="dtx">いま、みんなで夜明けを見ている</div></div>
 <button id="lyr" class="chip hud hide" style="position:fixed;z-index:5;left:14px;top:calc(env(safe-area-inset-top) + 64px);color:var(--text);font-family:inherit">現実の層</button>
-<div id="sos"><div class="panel" style="padding:22px;max-width:340px;width:100%"><div style="font-size:19px;font-weight:800">ひとりで抱えないで</div><p style="color:var(--sub);font-size:13px;line-height:1.8;margin:8px 0 14px">つらいときは、人に頼っていいんだよ。この画面から誰かが駆けつけることはできません。命の危険があるときは、110か119へ。</p>
+<div id="js"><i></i></div><div id="vg"></div><div id="sos"><div class="panel" style="padding:22px;max-width:340px;width:100%"><div style="font-size:19px;font-weight:800">ひとりで抱えないで</div><p style="color:var(--sub);font-size:13px;line-height:1.8;margin:8px 0 14px">つらいときは、人に頼っていいんだよ。この画面から誰かが駆けつけることはできません。命の危険があるときは、110か119へ。</p>
 <a class="btn" href="tel:0120279338" style="text-decoration:none;line-height:58px;text-align:center;font-size:14px">よりそいホットライン 0120-279-338</a><a class="btn" href="tel:0570783556" style="text-decoration:none;line-height:58px;text-align:center;font-size:14px;margin-top:12px">いのちの電話 0570-783-556</a>
 <p style="color:var(--sub);font-size:11px;margin:10px 0">番号や受付時間は、変わることがあります。</p><button id="sx" class="btn" style="background:var(--line);color:var(--text);box-shadow:0 5px 0 #1B2347">とじる</button></div></div>
 <div id="intro"><div style="flex:1;display:flex;align-items:center;justify-content:center"><div class="fl" id="imas"></div></div><div id="ibox"><h2 id="it"></h2><p id="ib"></p></div><div class="dots" id="dots"></div><button class="btn" id="ig"></button></div>
@@ -166,23 +173,43 @@ function ritual(){const d=$('dawn');d.classList.remove('on');void d.offsetWidth;
 $('ck').onclick=ritual;
 setInterval(()=>{const d=new Date(new Date().toLocaleString('en-US',{timeZone:'Asia/Tokyo'}));if(d.getHours()===5&&!d.getMinutes()&&!d.getSeconds())ritual();document.body.classList.toggle('deep',d.getHours()<5)},1000);
 function dust(){const cs=['#FFC93C','#7fd6ff','#fff'];for(let i=0;i<40;i++){const c=document.createElement('i');c.className='cf';const a=Math.random()*6.28,r=60+Math.random()*180;c.style.cssText=`left:50%;bottom:50%;width:6px;height:6px;border-radius:50%;background:${cs[i%3]};--x:${Math.cos(a)*r}px;--y:${Math.sin(a)*r}px;--r:0deg`;document.body.appendChild(c);setTimeout(()=>c.remove(),1500)}}
-const oz=$('oz'),oc=oz.getContext('2d'),FP=new Path2D('M40 6C48 26 68 38 68 62a28 28 0 0 1-56 0C12 44 26 38 40 6Z');let ozOn=0,tx=null,ty=0,SE={x:.5,y:.74};
-const ozr=()=>{oz.width=innerWidth;oz.height=innerHeight};ozr();addEventListener('resize',ozr);
-const AV=[...Array(14)].map((_,i)=>({x:Math.random(),y:.47+Math.random()*.45,vx:(Math.random()-.5)*.0007,vy:(Math.random()-.5)*.0003,t:['看病の夜','朝ラン','帰り道','テスト勉強','夜勤明け','眠れない'][i%6]}));
-$('lyr').onclick=()=>{ozOn=!ozOn;V([20,40]);dust();oz.classList.toggle('on',ozOn);$('map').classList.toggle('fade',ozOn);$('lyr').textContent=ozOn?'光の層':'現実の層'};
-oz.onclick=e=>{tx=e.clientX/oz.width;ty=Math.max(.46,e.clientY/oz.height);V(8)};
-function df(x,y,k,me){oc.save();oc.translate(x,y);oc.scale(k,k);oc.translate(-40,-92);if(me){const r=oc.createRadialGradient(40,62,0,40,62,80);r.addColorStop(0,'rgba(255,201,60,.7)');r.addColorStop(1,'rgba(255,201,60,0)');oc.fillStyle=r;oc.fillRect(-50,-30,180,180)}oc.fillStyle=me?'#FFC93C':'#FFE9A0';oc.fill(FP);oc.fillStyle='#3A2800';oc.beginPath();oc.arc(31,66,3.4,0,7);oc.arc(49,66,3.4,0,7);oc.fill();oc.restore()}
-function bub(x,y,k,s,me){oc.font=`700 ${10+k*5}px "M PLUS Rounded 1c",sans-serif`;const w=oc.measureText(s).width+16,h=22+k*4,by=y-92*k-h-6;oc.fillStyle=me?'#FFC93C':'#fff';oc.beginPath();oc.roundRect(x-w/2,by,w,h,10);oc.fill();oc.fillStyle='#3A2800';oc.textAlign='center';oc.fillText(s,x,by+h*.68)}
-(function ozl(t){requestAnimationFrame(ozl);if(!ozOn&&!oz.classList.contains('on'))return;const W=oz.width,H=oz.height,hz=H*.42,P=PAL(jh());
-let g=oc.createLinearGradient(0,0,0,hz);g.addColorStop(0,'#04060d');g.addColorStop(1,P[1]);oc.fillStyle=g;oc.fillRect(0,0,W,hz);
-g=oc.createLinearGradient(0,hz,0,H);g.addColorStop(0,P[0]);g.addColorStop(1,'#05070f');oc.fillStyle=g;oc.fillRect(0,hz,W,H-hz);
-for(let i=0;i<50;i++){oc.fillStyle=`rgba(255,255,255,${.3+.3*Math.sin(t/900+i)})`;oc.fillRect((i*97.3)%W,(i*53.7)%(hz*.9),1.6,1.6)}
-oc.strokeStyle='rgba(127,214,255,.25)';oc.lineWidth=1;for(let k=-14;k<=14;k++){oc.beginPath();oc.moveTo(W/2,hz);oc.lineTo(W/2+k*W*.32,H);oc.stroke()}
-for(let j=0;j<16;j++){const u=((j+(t/1400)%1)/16)**2;oc.globalAlpha=.15+u*.5;oc.beginPath();oc.moveTo(0,hz+(H-hz)*u);oc.lineTo(W,hz+(H-hz)*u);oc.stroke()}oc.globalAlpha=1;
-for(let i=0;i<9;i++){const x=W*(i+.5)/9,th=hz*(.25+.5*((i*37)%10)/10),gg=oc.createLinearGradient(0,hz-th,0,hz);gg.addColorStop(0,'rgba(255,255,255,0)');gg.addColorStop(1,'rgba(160,220,255,.55)');oc.fillStyle=gg;oc.fillRect(x-5,hz-th,10,th);oc.fillStyle=`rgba(255,230,160,${.6+.4*Math.sin(t/600+i)})`;oc.fillRect(x-8,hz-th-3,16,3)}
-AV.forEach(a=>{a.x+=a.vx;a.y+=a.vy;if(a.x<.05||a.x>.95)a.vx*=-1;if(a.y<.47||a.y>.93)a.vy*=-1});
-if(tx!=null){SE.x+=(tx-SE.x)*.04;SE.y+=(ty-SE.y)*.04}
-const L=[...AV.map(a=>({x:a.x,y:a.y,t:a.t})),{x:SE.x,y:SE.y,t:myText||'ここにいるよ',me:1}].sort((a,b)=>a.y-b.y);
-L.forEach(a=>{const k=.3+(a.y-.42)*1.1,x=a.x*W,y=a.y*H+Math.sin(t/700+a.x*9)*3;df(x,y,k,a.me);bub(x,y,k,a.t,a.me)});
-oc.fillStyle='rgba(200,225,255,.8)';oc.font='700 11px "M PLUS Rounded 1c",sans-serif';oc.textAlign='center';oc.fillText('光の層 ― 光でできた、もうひとつの街（フィクション）',W/2,H*.17)})(0);
+const oz=$('oz'),oc=oz.getContext('2d'),FP=new Path2D('M40 6C48 26 68 38 68 62a28 28 0 0 1-56 0C12 44 26 38 40 6Z');
+let ozOn=0,lock=0,warp=0,arr=1,SX=0,SZ=0,A=0,JX=0,JY=0;const ozr=()=>{oz.width=innerWidth;oz.height=innerHeight};ozr();addEventListener('resize',ozr);
+const NM=['看病の夜','朝ラン','帰り道','テスト勉強','夜勤明け','眠れない'],AV=[...Array(22)].map((_,i)=>{const r=300+Math.random()*1800,th=Math.random()*6.28;return{x:Math.cos(th)*r,z:Math.sin(th)*r,a:Math.random()*6.28,t:NM[i%6]}});
+const hs=(i,j)=>{const s=Math.sin(i*127.1+j*311.7)*43758.5453;return s-Math.floor(s)};
+const jsE=$('js'),kn=jsE.firstElementChild;
+const jm=e=>{const r=jsE.getBoundingClientRect(),q=e.touches?e.touches[0]:e,dx=q.clientX-(r.left+r.width/2),dy=q.clientY-(r.top+r.height/2),d=Math.min(1,Math.hypot(dx,dy)/45),an=Math.atan2(dy,dx);JX=Math.cos(an)*d;JY=Math.sin(an)*d;kn.style.transform=`translate(${JX*40}px,${JY*40}px)`;e.preventDefault()},je=()=>{JX=JY=0;kn.style.transform=''};
+['touchstart','touchmove'].forEach(n=>jsE.addEventListener(n,jm,{passive:false}));jsE.addEventListener('touchend',je);jsE.addEventListener('touchcancel',je);
+function enterOZ(){if(lock||!map)return;lock=1;V([20,40,60]);dust();$('lyr').textContent='飛んでいます…';
+map.flyTo({center:[137.5,35.5],zoom:1.5,pitch:0,bearing:0,duration:2000,essential:true});
+setTimeout(()=>map.flyTo({zoom:.3,duration:1600,essential:true}),1900);
+setTimeout(()=>{ozOn=1;oz.classList.add('on');$('map').classList.add('fade');$('js').classList.add('on');warp=1;arr=0;SX=SZ=A=0;V([40,60,40])},2900);
+setTimeout(()=>{lock=0;$('lyr').textContent='光の層'},6000)}
+function exitOZ(){if(lock)return;lock=1;ozOn=0;V([30,40]);dust();oz.classList.remove('on');$('js').classList.remove('on');$('map').classList.remove('fade');$('lyr').textContent='戻っています…';
+map.flyTo({center:me,zoom:14.8,pitch:58,bearing:-20,duration:4500,essential:true});setTimeout(()=>{lock=0;$('lyr').textContent='現実の層'},4600)}
+$('lyr').onclick=()=>ozOn?exitOZ():enterOZ();
+function df(x,y,k,me){oc.save();oc.translate(x,y);oc.scale(k,k);oc.translate(-40,-92);if(me){const r=oc.createRadialGradient(40,62,0,40,62,80);r.addColorStop(0,'rgba(255,201,60,.75)');r.addColorStop(1,'rgba(255,201,60,0)');oc.fillStyle=r;oc.fillRect(-50,-30,180,180)}oc.fillStyle=me?'#FFC93C':'#FFE9A0';oc.fill(FP);oc.fillStyle='#3A2800';oc.beginPath();oc.arc(31,66,3.4,0,7);oc.arc(49,66,3.4,0,7);oc.fill();oc.restore()}
+function bub(x,y,k,s,me){oc.font=`700 ${Math.max(10,Math.min(15,k*9))}px "M PLUS Rounded 1c",sans-serif`;const w=oc.measureText(s).width+16,h=Math.max(20,Math.min(28,k*14)),by=y-84*k-h-6;oc.fillStyle=me?'#FFC93C':'#fff';oc.beginPath();oc.roundRect(x-w/2,by,w,h,10);oc.fill();oc.fillStyle='#3A2800';oc.textAlign='center';oc.fillText(s,x,by+h*.68)}
+(function ozl(t){requestAnimationFrame(ozl);if(!ozOn&&!oz.classList.contains('on'))return;const W=oz.width,H=oz.height,hz=H*.4,F=W*.95,Pl=PAL(jh());
+A+=JX*.035;const sp=-JY*8;SX=Math.max(-2600,Math.min(2600,SX+Math.sin(A)*sp));SZ=Math.max(-2600,Math.min(2600,SZ+Math.cos(A)*sp));
+arr=Math.min(1,arr+.007);const e=1-(1-arr)**3,CH=90+1100*(1-e)**2,cx=SX-Math.sin(A)*150,cz=SZ-Math.cos(A)*150,sa=Math.sin(A),ca=Math.cos(A);
+const rz=(x,z)=>(x-cx)*sa+(z-cz)*ca,pj=(x,z,h=0)=>{const dx=x-cx,dz=z-cz,r=dx*sa+dz*ca;if(r<20)return null;const s=F/r;return{x:W/2+(dx*ca-dz*sa)*s,y:hz+(CH-h)*s,s,r}};
+let g=oc.createLinearGradient(0,0,0,hz);g.addColorStop(0,'#03050b');g.addColorStop(1,Pl[1]);oc.fillStyle=g;oc.fillRect(0,0,W,hz);
+g=oc.createLinearGradient(0,hz,0,H);g.addColorStop(0,Pl[0]);g.addColorStop(1,'#04060d');oc.fillStyle=g;oc.fillRect(0,hz,W,H-hz);
+for(let i=0;i<70;i++){oc.fillStyle=`rgba(255,255,255,${.25+.35*Math.sin(t/900+i)})`;oc.fillRect((i*97.3+A*60)%W,(i*53.7)%(hz*.95),1.6,1.6)}
+g=oc.createRadialGradient(W*.76,hz*.42,0,W*.76,hz*.42,60);g.addColorStop(0,'#8fd0ff');g.addColorStop(.35,'#2a6fb0');g.addColorStop(1,'rgba(42,111,176,0)');oc.fillStyle=g;oc.fillRect(W*.76-70,hz*.42-70,140,140);
+oc.strokeStyle='rgba(127,214,255,.4)';oc.lineWidth=1;const G=200,R=2200;
+const sg=(x1,z1,x2,z2)=>{let r1=rz(x1,z1),r2=rz(x2,z2);if(r1<20&&r2<20)return;if(r1<20){const k=(20-r1)/(r2-r1);x1+=(x2-x1)*k;z1+=(z2-z1)*k}else if(r2<20){const k=(20-r2)/(r1-r2);x2+=(x1-x2)*k;z2+=(z1-z2)*k}const a=pj(x1,z1),b=pj(x2,z2);if(a&&b){oc.beginPath();oc.moveTo(a.x,a.y);oc.lineTo(b.x,b.y);oc.stroke()}};
+for(let x=Math.floor((cx-R)/G)*G;x<cx+R;x+=G)sg(x,cz-R,x,cz+R);for(let z=Math.floor((cz-R)/G)*G;z<cz+R;z+=G)sg(cx-R,z,cx+R,z);
+g=oc.createLinearGradient(0,hz,0,hz+H*.2);g.addColorStop(0,Pl[1]);g.addColorStop(1,'rgba(0,0,0,0)');oc.fillStyle=g;oc.fillRect(0,hz,W,H*.2);
+const O=[];const TS=700,ci=Math.floor(cx/TS),cj=Math.floor(cz/TS);
+for(let i=ci-4;i<=ci+4;i++)for(let j=cj-4;j<=cj+4;j++){const x=i*TS+hs(i,j)*400,z=j*TS+hs(j,i)*400;if(Math.hypot(x-SX,z-SZ)<200)continue;O.push({k:0,x,z,h:160+hs(i+9,j)*760,r:rz(x,z)})}
+AV.forEach(a=>{a.a+=(Math.random()-.5)*.08;a.x+=Math.sin(a.a)*1.4;a.z+=Math.cos(a.a)*1.4;const d=Math.hypot(a.x,a.z);if(d>2400){a.a+=3.14}O.push({k:1,x:a.x,z:a.z,t:a.t,r:rz(a.x,a.z)})});
+O.push({k:2,x:SX,z:SZ,t:myText||'ここにいるよ',r:rz(SX,SZ)});O.sort((a,b)=>b.r-a.r);
+O.forEach(o=>{const p=pj(o.x,o.z);if(!p)return;oc.globalAlpha=Math.max(0,Math.min(1,1.4-o.r/2400));
+if(o.k===0){const q=pj(o.x,o.z,o.h),w=44*p.s;if(!q)return;const gg=oc.createLinearGradient(0,q.y,0,p.y);gg.addColorStop(0,'rgba(255,255,255,.95)');gg.addColorStop(1,'rgba(90,170,255,.35)');oc.fillStyle=gg;oc.fillRect(p.x-w/2,q.y,w,p.y-q.y);oc.fillStyle=`rgba(255,226,150,${.7+.3*Math.sin(t/500+o.x)})`;oc.beginPath();oc.arc(q.x,q.y,Math.max(2,w*.8),0,7);oc.fill()}
+else{const k=130/84*p.s;df(p.x,p.y,k,o.k===2);if(o.r<1100||o.k===2)bub(p.x,p.y,k,o.t,o.k===2)}});oc.globalAlpha=1;
+if(warp>0){warp=Math.max(0,warp-.012);oc.strokeStyle=`rgba(200,230,255,${warp})`;oc.lineWidth=2;for(let i=0;i<110;i++){const an=i*2.399,r0=(1-warp)*W*.9*((i%7)+1)/7,r1=r0+W*.35*warp;oc.beginPath();oc.moveTo(W/2+Math.cos(an)*r0,H*.45+Math.sin(an)*r0);oc.lineTo(W/2+Math.cos(an)*r1,H*.45+Math.sin(an)*r1);oc.stroke()}}
+oc.fillStyle='rgba(200,225,255,.85)';oc.font='700 11px "M PLUS Rounded 1c",sans-serif';oc.textAlign='center';oc.fillText('光の層 ― 光でできた、もうひとつの街（フィクション）',W/2,H*.11);
+oc.fillStyle='rgba(200,225,255,.5)';oc.fillText('左のスティックで移動',W/2,H*.135)})(0);
 </script></body></html>

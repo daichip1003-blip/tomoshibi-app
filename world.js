@@ -72,15 +72,30 @@
   }
 
   // ---------- shaders ----------
-  const MESH_VS = `attribute vec3 aP;attribute vec3 aN;uniform mat4 uVP,uM;uniform vec3 uNS;varying vec3 vW,vN;
-void main(){vec4 w=uM*vec4(aP,1.0);vW=w.xyz;vN=(uM*vec4(aN*uNS,0.0)).xyz;gl_Position=uVP*w;}`;
-  const MESH_FS = `precision mediump float;varying vec3 vW,vN;
-uniform vec3 uCol,uEm,uCam,uSun,uSunC,uSky,uGnd,uFog;uniform float uSpec,uShin,uRim,uAlpha,uFogN,uFogF;
+  const MESH_VS = `attribute vec3 aP;attribute vec3 aN;uniform mat4 uVP,uM;uniform vec3 uNS;varying vec3 vW,vN,vLp;
+void main(){vec4 w=uM*vec4(aP,1.0);vW=w.xyz;vLp=aP;vN=(uM*vec4(aN*uNS,0.0)).xyz;gl_Position=uVP*w;}`;
+  const MESH_FS = `#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec3 vW,vN,vLp;
+uniform vec3 uCol,uEm,uCam,uSun,uSunC,uSky,uGnd,uFog;uniform float uSpec,uShin,uRim,uAlpha,uFogN,uFogF,uEarth,uBelly,uTime;
+float h31(vec3 p){p=fract(p*0.3183099+0.1);p*=17.0;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.0-2.0*f);
+return mix(mix(mix(h31(i),h31(i+vec3(1,0,0)),f.x),mix(h31(i+vec3(0,1,0)),h31(i+vec3(1,1,0)),f.x),f.y),mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x),mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x),f.y),f.z);}
+float fb3(vec3 p){float v=0.0,a=0.5;for(int i=0;i<4;i++){v+=a*n3(p);p=p*2.03+vec3(1.7,9.2,3.1);a*=0.5;}return v;}
 void main(){vec3 N=normalize(vN);vec3 V=normalize(uCam-vW);if(dot(N,V)<0.0)N=-N;vec3 L=normalize(uSun);
+vec3 base=uCol;vec3 em=uEm;float earth=0.0;
+if(uEarth>0.5){earth=1.0;vec3 q=vLp*vec3(3.0,1.5,3.0);float n=fb3(q*1.7+3.0);float land=smoothstep(0.5,0.535,n);float up=-vLp.x;
+ vec3 ocean=mix(vec3(0.06,0.12,0.4),vec3(0.17,0.38,0.92),smoothstep(-0.35,0.45,up));
+ vec3 landC=mix(vec3(0.6,0.68,0.96),vec3(0.92,0.95,1.0),smoothstep(0.54,0.68,n));base=mix(ocean,landC,land);
+ float belly=smoothstep(0.1,0.26,vLp.x)*uBelly;float gr=0.5+0.5*sin(vLp.z*70.0);base=mix(base,mix(vec3(0.86,0.89,1.0),vec3(0.66,0.7,0.95),gr*0.55),belly);
+ vec3 cq=floor(q*15.0);vec3 fq=fract(q*15.0)-0.5;float cl=step(0.72,h31(cq))*land*(1.0-belly)*(1.0-smoothstep(0.1,0.22,length(fq)));em+=vec3(1.0,0.8,0.42)*cl*(0.55+0.45*sin(uTime*3.0+h31(cq+7.0)*40.0))*1.2;}
 float w=max((dot(N,L)+0.35)/1.35,0.0);vec3 hemi=mix(uGnd,uSky,N.y*0.5+0.5);
-vec3 c=uCol*(hemi*0.72+uSunC*w*0.55);vec3 H=normalize(L+V);
+vec3 c=base*(hemi*0.72+uSunC*w*0.55);vec3 H=normalize(L+V);
 c+=uSunC*pow(max(dot(N,H),0.0),uShin)*uSpec;float f=pow(1.0-max(dot(N,V),0.0),3.0);
-c+=f*uRim*mix(uSky,vec3(1.0),0.6);c*=mix(0.8,1.0,smoothstep(0.0,5.0,vW.y));c+=uEm;
+c+=f*uRim*mix(uSky,vec3(1.0),0.6)+earth*f*vec3(0.45,0.65,1.0)*1.1;c*=mix(0.8,1.0,smoothstep(0.0,5.0,vW.y));c+=em;
 c=mix(c,uFog,smoothstep(uFogN,uFogF,length(uCam-vW)));gl_FragColor=vec4(c,clamp(uAlpha+f*(1.0-uAlpha)*0.75,0.0,1.0));}`;
   const FS_VS = `attribute vec2 p;varying vec2 vS;void main(){vS=p;gl_Position=vec4(p,0.9999,1.0);}`;
   const SKY_FS = `#ifdef GL_FRAGMENT_PRECISION_HIGH
@@ -120,11 +135,16 @@ gl_PointSize=clamp(uPx*(0.6+aC.a)*(1.2+tw)/gl_Position.w,1.0,40.0);}`;
 float core=1.0-smoothstep(0.0,0.22,length(d));float cross=(1.0-smoothstep(0.0,0.05,min(d.x,d.y)))*(1.0-smoothstep(0.1,0.5,max(d.x,d.y)));
 float a=max(core,cross*vC.a)*(0.45+0.55*vC.a);gl_FragColor=vec4(vC.rgb*a,0.0);}`;
 
+  const AURA_VS = `attribute vec3 aP;attribute vec4 aC;uniform mat4 uVP;uniform vec3 uOff;uniform float uTime,uPx;varying vec4 vC;
+void main(){float a=uTime*(0.12+aC.a*0.25)+aC.a*6.28;float c=cos(a),s=sin(a);vec3 p=vec3(aP.x*c-aP.z*s,aP.y+sin(uTime*0.9+aC.a*20.0)*1.6,aP.x*s+aP.z*c)+uOff;
+float tw=0.5+0.5*sin(uTime*(2.5+aC.a*3.0)+aC.a*50.0);vC=vec4(aC.rgb,tw);gl_Position=uVP*vec4(p,1.0);gl_PointSize=clamp(uPx*(0.7+aC.a)*(1.2+tw)/gl_Position.w,1.5,36.0);}`;
+
   // ---------- engine ----------
   let gl, cv, labels, W = 0, H = 0, DPR = 1, running = false, raf = 0, t0 = 0, last = 0;
   const P = {}; let meshes = {}, quad, bbq, ground, ptsBuf, ptsN = 0, extIdx;
-  const cam = { yaw: 0.5, pitch: 0.4, dist: 140, tgt: [0, 14, 0] }, goal = { yaw: 0.5, pitch: 0.4, dist: 140, tgt: [0, 14, 0] };
-  let VP, IVP, camPos = [0, 0, 0], idle = 0, theme = 'day', TH = null, auto = true;
+  const cam = { yaw: 0.5, pitch: 0.3, dist: 140, tgt: [0, 34, 0] }, goal = { yaw: 0.5, pitch: 0.3, dist: 140, tgt: [0, 34, 0] };
+  let VP, IVP, camPos = [0, 0, 0], idle = 0, theme = 'night', TH = null, auto = true, curT = 0, auraBuf, auraN = 0;
+  const whale = { p: [0, 58, 0], r: [0, 0, 0], k: 1, M: null };
   const objs = [], flames = [], glows = [], shadows = [], spinners = [];
   const listeners = {};
   const emit = (e, d) => (listeners[e] || []).forEach(f => f(d));
@@ -191,6 +211,21 @@ float a=max(core,cross*vC.a)*(0.45+0.55*vC.a);gl_FragColor=vec4(vC.rgb*a,0.0);}`
     });
     shadows.push({ p: [0, 0.05, 0], s: 46, a: 0.16 });
 
+    // --- earth whale (breathes above the hub) ---
+    const wbody = mesh(lathe([[0, -1], [0.07, -0.93], [0.16, -0.78], [0.29, -0.5], [0.39, -0.18], [0.44, 0.15], [0.44, 0.42], [0.4, 0.66], [0.32, 0.84], [0.2, 0.95], [0.09, 0.99], [0, 1]], 48));
+    const W = o => add(o.m, Object.assign({ parent: whale, earth: 1, spec: 0.9, shin: 70, rim: 0.7 }, o));
+    W({ m: wbody, p: [0, 0, 0], s: [9.5, 13, 10], r: [0, 0, -Math.PI / 2], belly: 1 });
+    W({ m: sph, p: [3.5, -3.2, 5.2], s: [4.2, 0.6, 1.7], r: [0, -0.6, -0.35], fin: 1 });
+    W({ m: sph, p: [3.5, -3.2, -5.2], s: [4.2, 0.6, 1.7], r: [0, 0.6, -0.35], fin: 1 });
+    W({ m: sph, p: [-14.2, 0.3, 2.8], s: [3.4, 0.6, 4.4], r: [0, 0.55, 0], fluke: 1 });
+    W({ m: sph, p: [-14.2, 0.3, -2.8], s: [3.4, 0.6, 4.4], r: [0, -0.55, 0], fluke: 1 });
+    [3.9, -3.9].forEach(z => { add(sph, { parent: whale, p: [8.6, -0.6, z], s: [0.62, 0.62, 0.62], col: '#0A1228', spec: 1.4, shin: 120, rim: 0.2 }); add(sph, { parent: whale, p: [8.9, -0.35, z * 1.05], s: [0.2, 0.2, 0.2], col: '#FFFFFF', em: 1 }); });
+    glows.push({ follow: whale, s: 110, col: hex('#7C8CFF'), a: 0.4 });
+    shadows.push({ follow: whale, s: 64, a: 0.07 });
+    { const ap = [], ac = ['#FFD27A', '#E8F0FF', '#FFE7AE', '#B4A8FF', '#FF8FB1'];
+      for (let i = 0; i < 140; i++) { const a = rnd() * Math.PI * 2, R = 18 + rnd() * 26, c = hex(ac[i % ac.length]); ap.push(Math.cos(a) * R, (rnd() - 0.5) * 26, Math.sin(a) * R, c[0], c[1], c[2], rnd()); }
+      auraN = ap.length / 7; auraBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, auraBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(ap), gl.STATIC_DRAW); }
+
     // --- community tile rings ---
     const RC = Object.values(PAST);
     [[27, 34, 3], [31.5, 40, 3.6], [36, 46, 4.2]].forEach(([R, n, y], k) => {
@@ -248,7 +283,7 @@ float a=max(core,cross*vC.a)*(0.45+0.55*vC.a);gl_FragColor=vec4(vC.rgb*a,0.0);}`
   const THEMES = {
     day: { top: '#4C8DFF', hor: '#E9E3FF', gc: '#F3EFFF', line: '#C9BDFF', glow: '#FFF1D6', sun: [0.45, 0.75, 0.35], sunC: [1, 0.97, 0.93], sky: [0.9, 0.93, 1.0], gnd: [0.98, 0.92, 0.96], sunG: [1, 0.95, 0.8], stars: 0, em: 0.03, fogN: 230, fogF: 640 },
     dusk: { top: '#5B54C8', hor: '#FFB8A8', gc: '#FCEEF2', line: '#F1C2D6', glow: '#FFE0C2', sun: [-0.6, 0.18, -0.5], sunC: [1, 0.78, 0.66], sky: [0.75, 0.72, 0.98], gnd: [1, 0.86, 0.84], sunG: [1, 0.62, 0.45], stars: 0.25, em: 0.04, fogN: 120, fogF: 400 },
-    night: { top: '#0B0A2A', hor: '#3A2A78', gc: '#1A1740', line: '#5A49D6', glow: '#4B2E7A', sun: [0.3, 0.6, -0.5], sunC: [0.55, 0.6, 1.0], sky: [0.32, 0.3, 0.62], gnd: [0.16, 0.12, 0.3], sunG: [0.55, 0.6, 1.0], stars: 1, em: 0.1, fogN: 110, fogF: 380 },
+    night: { top: '#050A1E', hor: '#2B1D63', gc: '#121032', line: '#5560C8', glow: '#3E2A6E', sun: [0.35, 0.62, -0.45], sunC: [0.78, 0.82, 1.0], sky: [0.36, 0.38, 0.74], gnd: [0.15, 0.11, 0.32], sunG: [0.85, 0.82, 1.0], stars: 1, em: 0.1, fogN: 150, fogF: 560 },
   };
   function setTheme(m) { theme = m; const t = THEMES[m]; TH = Object.assign({}, t, { topC: hex(t.top), horC: hex(t.hor), gcC: hex(t.gc), lineC: hex(t.line), glowC: hex(t.glow) }); if (labels) labels.dataset.theme = m; }
 
@@ -280,6 +315,7 @@ float a=max(core,cross*vC.a)*(0.45+0.55*vC.a);gl_FragColor=vec4(vC.rgb*a,0.0);}`
   function pick(x, y) {
     const r = cv.getBoundingClientRect(), nx = (x - r.left) / r.width * 2 - 1, ny = -((y - r.top) / r.height * 2 - 1);
     const a = M4.xf(IVP, [nx, ny, 1]), p = [a[0] / a[3], a[1] / a[3], a[2] / a[3]], dir = V3.norm(V3.sub(p, camPos));
+    { const oc = V3.sub(camPos, whale.p), b = V3.dot(oc, dir), h = b * b - (V3.dot(oc, oc) - 24 * 24); if (h > 0 && -b - Math.sqrt(h) > 0) { focus(whale.p, 78, 0.18); emit('whale'); return; } }
     let best = null, bt = 1e9;
     DISTRICTS.forEach(d => { const c = V3.add(d.cur || d.pos, [0, 3, 0]), oc = V3.sub(camPos, c), b = V3.dot(oc, dir), cc = V3.dot(oc, oc) - 12 * 12, h = b * b - cc; if (h > 0) { const t = -b - Math.sqrt(h); if (t > 0 && t < bt) { bt = t; best = d; } } });
     if (best) flyTo(best.id); else { const c = [0, 26, 0], oc = V3.sub(camPos, c), b = V3.dot(oc, dir), h = b * b - (V3.dot(oc, oc) - 18 * 18); if (h > 0) emit('hub'); }
@@ -289,7 +325,8 @@ float a=max(core,cross*vC.a)*(0.45+0.55*vC.a);gl_FragColor=vec4(vC.rgb*a,0.0);}`
     auto = false; goal.tgt = V3.add(d.pos, [0, 6, 0]); goal.dist = 52; goal.pitch = 0.3; let yw = d.ang; while (yw - cam.yaw > Math.PI) yw -= Math.PI * 2; while (yw - cam.yaw < -Math.PI) yw += Math.PI * 2; goal.yaw = yw;
     emit('district', d);
   }
-  function overview() { auto = true; goal.tgt = [0, 18, 0]; goal.dist = 140; goal.pitch = 0.4; emit('overview'); }
+  function focus(pos, dist, pitch) { auto = false; goal.tgt = [pos[0], pos[1], pos[2]]; goal.dist = dist; goal.pitch = pitch; }
+  function overview() { auto = true; goal.tgt = [0, 34, 0]; goal.dist = 140; goal.pitch = 0.3; emit('overview'); }
 
   // ---------- render ----------
   function resize() { DPR = Math.min(G.devicePixelRatio || 1, 2); const r = cv.getBoundingClientRect(); W = r.width; H = r.height; cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR); }
@@ -319,6 +356,10 @@ float a=max(core,cross*vC.a)*(0.45+0.55*vC.a);gl_FragColor=vec4(vC.rgb*a,0.0);}`
       if (s.orbit) { const { R, tilt, sp, ph } = s.orbit, a = t * sp + ph; const v = [Math.cos(a) * R, 0, Math.sin(a) * R]; const m = M4.compose([0, 29, 0], [1, 1, 1], [tilt[0], t * (sp / 3), tilt[2]]); const w = M4.xf(m, v); s.o.p = [w[0], w[1], w[2]]; }
     }
     if (me) me.p[1] = 9 + Math.sin(t * 1.1) * 0.6;
+    { const a = t * 0.06; whale.k = 1.55 * (1 + Math.sin(t * 0.9) * 0.03); whale.p = [Math.cos(a) * 9, 60 + Math.sin(t * 0.6) * 2.6, Math.sin(a) * 9]; whale.r = [Math.sin(t * 0.6) * 0.05, -(a + Math.PI / 2), Math.cos(t * 0.6) * 0.07];
+      whale.M = M4.compose(whale.p, [whale.k, whale.k, whale.k], whale.r); const fl = Math.sin(t * 1.25) * 0.32;
+      for (const o of objs) if (o.fluke) o.r = [fl * 0.35, o.r[1], fl]; else if (o.fin) o.r = [Math.sin(t * 0.9) * 0.12 * Math.sign(o.p[2]), o.r[1], o.r[2]]; }
+    curT = t;
 
     gl.viewport(0, 0, cv.width, cv.height);
     gl.clearColor(...TH.horC, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -336,7 +377,7 @@ float a=max(core,cross*vC.a)*(0.45+0.55*vC.a);gl_FragColor=vec4(vC.rgb*a,0.0);}`
     // shadows (blend on ground)
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
     p = P.shadow; gl.useProgram(p.p); bindQuad(p); gl.uniformMatrix4fv(p.u.uVP, false, VP); gl.uniform3fv(p.u.uCol, theme === 'night' ? [0.02, 0.01, 0.08] : [0.42, 0.36, 0.7]);
-    for (const s of shadows) { const c = s.grp ? [s.grp.cur[0], 0.06, s.grp.cur[2]] : s.p; gl.uniform3fv(p.u.uC, [c[0], 0.06, c[2] + s.s * 0.5]); gl.uniform3fv(p.u.uR, [1, 0, 0]); gl.uniform3fv(p.u.uU, [0, 0, -1]); gl.uniform2fv(p.u.uS, [s.s, s.s]); gl.uniform1f(p.u.uA, s.a * (theme === 'night' ? 1.6 : 1)); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
+    for (const s of shadows) { const c = s.follow ? [s.follow.p[0], 0.06, s.follow.p[2]] : s.grp ? [s.grp.cur[0], 0.06, s.grp.cur[2]] : s.p; gl.uniform3fv(p.u.uC, [c[0], 0.06, c[2] + s.s * 0.5]); gl.uniform3fv(p.u.uR, [1, 0, 0]); gl.uniform3fv(p.u.uU, [0, 0, -1]); gl.uniform2fv(p.u.uS, [s.s, s.s]); gl.uniform1f(p.u.uA, s.a * (theme === 'night' ? 1.6 : 1)); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
     for (const f of flames) if (f.av) { gl.uniform3fv(p.u.uC, [f.p[0], 0.07, f.p[2] + 1.6]); gl.uniform2fv(p.u.uS, [3.2, 3.2]); gl.uniform1f(p.u.uA, 0.12); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
     // opaque meshes
     gl.disable(gl.BLEND); gl.depthMask(true);
@@ -347,7 +388,7 @@ float a=max(core,cross*vC.a)*(0.45+0.55*vC.a);gl_FragColor=vec4(vC.rgb*a,0.0);}`
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false);
     p = P.glow; gl.useProgram(p.p); bindQuad(p); gl.uniformMatrix4fv(p.u.uVP, false, VP); gl.uniform3fv(p.u.uR, right); gl.uniform3fv(p.u.uU, [0, 1, 0]);
     const ga = theme === 'night' ? 1 : theme === 'dusk' ? 0.8 : 0.55;
-    for (const g of glows) { const c = g.grp ? V3.add(g.grp.cur, g.rel) : g.p; gl.uniform3fv(p.u.uC, [c[0], c[1] - g.s / 2, c[2]]); gl.uniform2fv(p.u.uS, [g.s, g.s]); gl.uniform3fv(p.u.uCol, g.col); gl.uniform1f(p.u.uA, g.a * ga); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
+    for (const g of glows) { const c = g.follow ? g.follow.p : g.grp ? V3.add(g.grp.cur, g.rel) : g.p; gl.uniform3fv(p.u.uC, [c[0], c[1] - g.s / 2, c[2]]); gl.uniform2fv(p.u.uS, [g.s, g.s]); gl.uniform3fv(p.u.uCol, g.col); gl.uniform1f(p.u.uA, g.a * ga); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
     // flames (premultiplied), sorted back to front
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     p = P.flame; gl.useProgram(p.p); bindQuad(p); gl.uniformMatrix4fv(p.u.uVP, false, VP); gl.uniform3fv(p.u.uR, rightH); gl.uniform3fv(p.u.uU, [0, 1, 0]);
@@ -369,18 +410,24 @@ float a=max(core,cross*vC.a)*(0.45+0.55*vC.a);gl_FragColor=vec4(vC.rgb*a,0.0);}`
     gl.uniformMatrix4fv(p.u.uVP, false, VP); gl.uniform3fv(p.u.uCam, camPos); gl.uniform1f(p.u.uTime, t); gl.uniform1f(p.u.uPx, H * DPR * (theme === 'night' ? 0.9 : 0.7));
     gl.drawArrays(gl.POINTS, 0, ptsN);
     gl.disableVertexAttribArray(p.a.aC);
+    p = P.aura; gl.useProgram(p.p); gl.bindBuffer(gl.ARRAY_BUFFER, auraBuf);
+    gl.enableVertexAttribArray(p.a.aP); gl.vertexAttribPointer(p.a.aP, 3, gl.FLOAT, false, 28, 0); gl.enableVertexAttribArray(p.a.aC); gl.vertexAttribPointer(p.a.aC, 4, gl.FLOAT, false, 28, 12);
+    gl.uniformMatrix4fv(p.u.uVP, false, VP); gl.uniform3fv(p.u.uOff, whale.p); gl.uniform1f(p.u.uTime, t); gl.uniform1f(p.u.uPx, H * DPR * 1.1);
+    gl.drawArrays(gl.POINTS, 0, auraN); gl.disableVertexAttribArray(p.a.aC);
     gl.depthMask(true);
     updateLabels();
   }
   function bindQuad(p) { gl.bindBuffer(gl.ARRAY_BUFFER, bbq); gl.enableVertexAttribArray(p.a.aQ); gl.vertexAttribPointer(p.a.aQ, 2, gl.FLOAT, false, 0, 0); }
   function setLight(p) {
     boundMesh = null;
-    gl.uniformMatrix4fv(p.u.uVP, false, VP); gl.uniform3fv(p.u.uCam, camPos); gl.uniform3fv(p.u.uSun, TH.sun); gl.uniform3fv(p.u.uSunC, TH.sunC); gl.uniform3fv(p.u.uSky, TH.sky); gl.uniform3fv(p.u.uGnd, TH.gnd); gl.uniform3fv(p.u.uFog, TH.horC); gl.uniform1f(p.u.uFogN, TH.fogN); gl.uniform1f(p.u.uFogF, TH.fogF);
+    gl.uniformMatrix4fv(p.u.uVP, false, VP); gl.uniform1f(p.u.uTime, curT); gl.uniform3fv(p.u.uCam, camPos); gl.uniform3fv(p.u.uSun, TH.sun); gl.uniform3fv(p.u.uSunC, TH.sunC); gl.uniform3fv(p.u.uSky, TH.sky); gl.uniform3fv(p.u.uGnd, TH.gnd); gl.uniform3fv(p.u.uFog, TH.horC); gl.uniform1f(p.u.uFogN, TH.fogN); gl.uniform1f(p.u.uFogF, TH.fogF);
   }
   let boundMesh = null;
   function drawObj(p, o) {
     const m = o.m; if (boundMesh !== m) { gl.bindBuffer(gl.ARRAY_BUFFER, m.vb); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.ib); gl.enableVertexAttribArray(p.a.aP); gl.vertexAttribPointer(p.a.aP, 3, gl.FLOAT, false, 24, 0); gl.enableVertexAttribArray(p.a.aN); gl.vertexAttribPointer(p.a.aN, 3, gl.FLOAT, false, 24, 12); boundMesh = m; }
-    gl.uniformMatrix4fv(p.u.uM, false, M4.compose(o.p, o.s, o.r)); gl.uniform3fv(p.u.uNS, [1 / o.s[0], 1 / o.s[1], 1 / o.s[2]]);
+    if (o.parent) { const k = o.parent.k; gl.uniformMatrix4fv(p.u.uM, false, M4.mul(o.parent.M, M4.compose(o.p, o.s, o.r))); gl.uniform3fv(p.u.uNS, [1 / (k * o.s[0]), 1 / (k * o.s[1]), 1 / (k * o.s[2])]); }
+    else { gl.uniformMatrix4fv(p.u.uM, false, M4.compose(o.p, o.s, o.r)); gl.uniform3fv(p.u.uNS, [1 / o.s[0], 1 / o.s[1], 1 / o.s[2]]); }
+    gl.uniform1f(p.u.uEarth, o.earth ? 1 : 0); gl.uniform1f(p.u.uBelly, o.belly ? 1 : 0);
     const em = o.em + (TH.em && !o.far ? TH.em * 0.6 : 0);
     gl.uniform3fv(p.u.uCol, o.c); gl.uniform3fv(p.u.uEm, [o.c[0] * em, o.c[1] * em, o.c[2] * em]);
     gl.uniform1f(p.u.uSpec, o.spec); gl.uniform1f(p.u.uShin, o.shin); gl.uniform1f(p.u.uRim, o.rim); gl.uniform1f(p.u.uAlpha, o.a);
@@ -410,7 +457,7 @@ float a=max(core,cross*vC.a)*(0.45+0.55*vC.a);gl_FragColor=vec4(vC.rgb*a,0.0);}`
     gl = cv.getContext('webgl', { antialias: true, alpha: false, premultipliedAlpha: true });
     if (!gl) return false;
     P.mesh = prog(MESH_VS, MESH_FS); P.sky = prog(FS_VS, SKY_FS); P.ground = prog(GROUND_VS, GROUND_FS);
-    P.glow = prog(BB_VS, GLOW_FS); P.shadow = prog(BB_VS, SHADOW_FS); P.flame = prog(BB_VS, G.Flame.FLAME_FS); P.pts = prog(PT_VS, PT_FS);
+    P.glow = prog(BB_VS, GLOW_FS); P.shadow = prog(BB_VS, SHADOW_FS); P.flame = prog(BB_VS, G.Flame.FLAME_FS); P.pts = prog(PT_VS, PT_FS); P.aura = prog(AURA_VS, PT_FS);
     quad = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
     bbq = quad;
     ground = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, ground); const S = 700; gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-S, 0, -S, S, 0, -S, -S, 0, S, S, 0, S]), gl.STATIC_DRAW);
@@ -424,5 +471,5 @@ float a=max(core,cross*vC.a)*(0.45+0.55*vC.a);gl_FragColor=vec4(vC.rgb*a,0.0);}`
   function intro() { cam.dist = 460; cam.pitch = 1.15; cam.yaw = goal.yaw - 1.2; cam.tgt = [0, 40, 0]; overview(); }
   function setMe(o) { if (!me) return; if (o.color) me.col = o.color; if (o.status) { me.label = o.status; const l = LB.find(x => x.f === me); if (l) l.e.textContent = o.status; } }
   function setCounts(map) { DISTRICTS.forEach(d => { d.count = map[d.id] || d.count; }); if (labels) makeLabels(); }
-  G.World = { init, start, stop, intro, flyTo, overview, setTheme, setMe, setCounts, DISTRICTS, on: (e, f) => (listeners[e] = listeners[e] || []).push(f), get ok() { return !!gl; } };
+  G.World = { init, start, stop, intro, flyTo, overview, focusWhale: () => focus(whale.p, 78, 0.18), focus, setTheme, setMe, setCounts, DISTRICTS, on: (e, f) => (listeners[e] = listeners[e] || []).push(f), get ok() { return !!gl; } };
 })(window);

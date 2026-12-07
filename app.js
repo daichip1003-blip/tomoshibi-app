@@ -34,6 +34,12 @@
     soccer: '<circle cx="12" cy="12" r="9"/><path d="M12 8.2l3.4 2.5-1.3 4h-4.2l-1.3-4z" fill="currentColor"/><path d="M12 3v5.2M15.4 10.7l5-1.6M14.1 14.7l3 4.2M9.9 14.7l-3 4.2M8.6 10.7l-5-1.6"/>',
     basket: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3v18M5.6 5.6c3 2.6 3 10.2 0 12.8M18.4 5.6c-3 2.6-3 10.2 0 12.8"/>',
     glove: '<path d="M13 2.5L4.5 14H11l-1 7.5L18.5 10H12z"/>',
+    sticker: '<path d="M5 3.5h10.5L20 8v10.5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2z"/><path d="M15.5 3.5V8H20"/><circle cx="9" cy="11" r="1.1" fill="currentColor"/><circle cx="14" cy="11" r="1.1" fill="currentColor"/><path d="M8.5 14.8c2 1.6 4.6 1.6 6.4 0"/>',
+    phone: '<path d="M5 3.5h3.2l2 5-2.6 1.6a11 11 0 0 0 6.3 6.3l1.6-2.6 5 2v3.2a2 2 0 0 1-2 2A16.5 16.5 0 0 1 3 5.5a2 2 0 0 1 2-2z" fill="currentColor"/>',
+    phonedown: '<path d="M2.5 13.5c5.3-4.7 13.7-4.7 19 0l-1.9 3.3-4.2-1.3v-2.9a10.5 10.5 0 0 0-6.8 0v2.9l-4.2 1.3z" fill="currentColor"/>',
+    mic: '<rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>',
+    micoff: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M4 4l16 16"/>',
+    headphones: '<path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="5" height="7" rx="2" fill="currentColor"/><rect x="16" y="14" width="5" height="7" rx="2" fill="currentColor"/>',
     spark: '<path d="M12 3v5M12 16v5M3 12h5M16 12h5M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   };
   const ic = n => `<svg class="ic" viewBox="0 0 24 24">${IC[n] || ''}</svg>`;
@@ -43,10 +49,39 @@
   };
   function hydrate(root = document) { root.querySelectorAll('[data-ic]').forEach(e => { e.outerHTML = ic(e.dataset.ic); }); root.querySelectorAll('[data-orb]').forEach(e => { e.innerHTML = ORB[e.dataset.orb]; e.removeAttribute('data-orb'); }); }
 
+  // ---------- motion ----------
+  document.addEventListener('pointerdown', e => { const t = e.target.closest('button,.chip,.wd,.rc,.wcard,.li,.mk,.smk,a.btn'); if (!t) return; const r = document.createElement('i'); r.className = 'ripple'; r.style.left = e.clientX + 'px'; r.style.top = e.clientY + 'px'; document.body.appendChild(r); setTimeout(() => r.remove(), 700); }, { passive: true });
+  const pop = (el, i = 0) => { el.classList.add('pop-in'); el.style.animationDelay = (i * 0.055).toFixed(3) + 's'; return el; };
+
+  // ---------- stamps ----------
+  let sid = 0;
+  const STAMPS = [['flame', '灯'], ['star', 'ほし'], ['heart', 'ハート'], ['moon', 'おつきさま'], ['spark', 'きらきら'], ['miteru', '見てるよ'], ['otsukare', 'おつかれ'], ['oyasumi', 'おやすみ']];
+  function stampSvg(k, s) {
+    const n = ++sid, f = '"M PLUS Rounded 1c","Zen Maru Gothic",sans-serif';
+    const face = (y, c = '#5A3200') => `<circle cx="42" cy="${y}" r="3.6" fill="${c}"/><circle cx="58" cy="${y}" r="3.6" fill="${c}"/><path d="M45 ${y + 8} q5 4.5 10 0" fill="none" stroke="${c}" stroke-width="3" stroke-linecap="round"/><ellipse cx="34" cy="${y + 7}" rx="4.5" ry="2.6" fill="#FF8FB1" opacity=".6"/><ellipse cx="66" cy="${y + 7}" rx="4.5" ry="2.6" fill="#FF8FB1" opacity=".6"/>`;
+    const badge = (txt, a, b, ink, stroke) => `<svg viewBox="0 0 120 80" width="${s * 1.2}" height="${s * 0.8}"><defs><linearGradient id="b${n}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><g transform="rotate(-6 60 40)"><rect x="6" y="14" width="108" height="52" rx="26" fill="url(#b${n})" stroke="${stroke}" stroke-width="4"/><rect x="18" y="20" width="62" height="10" rx="5" fill="#fff" opacity=".4"/><text x="60" y="50" text-anchor="middle" font-size="22" font-weight="900" fill="${ink}" font-family='${f}'>${txt}</text></g></svg>`;
+    const g = (a, b, c) => `<defs><radialGradient id="g${n}" cx="38%" cy="28%" r="80%"><stop offset="0" stop-color="${a}"/><stop offset=".5" stop-color="${b}"/><stop offset="1" stop-color="${c}"/></radialGradient></defs>`;
+    if (k === 'star') return `<svg viewBox="0 0 100 100" width="${s}" height="${s}">${g('#FFF6D8', '#FFD27A', '#E39A2E')}<path d="M50 6L62.5 35.5 94 38.5 70 59.5 77.5 91 50 74.5 22.5 91 30 59.5 6 38.5 37.5 35.5Z" fill="url(#g${n})" stroke="#B9742A" stroke-width="3.5" stroke-linejoin="round"/><path d="M50 15l7 17-14 2z" fill="#fff" opacity=".6"/>${face(55)}</svg>`;
+    if (k === 'heart') return `<svg viewBox="0 0 100 100" width="${s}" height="${s}">${g('#FFE0EA', '#FF7FA6', '#D23F6C')}<path d="M50 90C19 68 7 51 7 33 7 19 18 9 31 9c9 0 15 5 19 12 4-7 10-12 19-12 13 0 24 10 24 24 0 18-12 35-43 57z" fill="url(#g${n})" stroke="#A8305A" stroke-width="3.5"/><ellipse cx="30" cy="27" rx="11" ry="7" fill="#fff" opacity=".6" transform="rotate(-25 30 27)"/>${face(48, '#6B1230')}</svg>`;
+    if (k === 'moon') return `<svg viewBox="0 0 100 100" width="${s}" height="${s}">${g('#FFFFFF', '#E8F0FF', '#9CA7D8')}<path d="M64 8A42 42 0 1 0 93 68 33 33 0 1 1 64 8z" fill="url(#g${n})" stroke="#7883B8" stroke-width="3.5"/><path d="M30 52q5 4 10 0M44 64q5 4 10 0" fill="none" stroke="#3B4170" stroke-width="3" stroke-linecap="round"/><ellipse cx="28" cy="62" rx="4.5" ry="2.6" fill="#FF8FB1" opacity=".6"/><circle cx="76" cy="22" r="4" fill="#FFD27A"/><circle cx="86" cy="36" r="2.5" fill="#FFD27A"/></svg>`;
+    if (k === 'spark') { const st = (x, y, r, c) => `<path d="M${x} ${y - r}C${x + r * .18} ${y - r * .18} ${x + r * .18} ${y - r * .18} ${x + r} ${y}C${x + r * .18} ${y + r * .18} ${x + r * .18} ${y + r * .18} ${x} ${y + r}C${x - r * .18} ${y + r * .18} ${x - r * .18} ${y + r * .18} ${x - r} ${y}C${x - r * .18} ${y - r * .18} ${x - r * .18} ${y - r * .18} ${x} ${y - r}Z" fill="${c}" stroke="rgba(0,0,0,.18)" stroke-width="2"/>`; return `<svg viewBox="0 0 100 100" width="${s}" height="${s}">${st(40, 44, 32, '#FFD27A')}${st(74, 26, 17, '#E8F0FF')}${st(72, 74, 14, '#FF8FB1')}<circle cx="34" cy="36" r="5" fill="#fff" opacity=".8"/></svg>`; }
+    if (k === 'miteru') return badge('見てるよ', '#FFEDC2', '#F4B44A', '#2B1A00', '#fff');
+    if (k === 'otsukare') return badge('おつかれ', '#B4A8FF', '#6B57F0', '#fff', '#fff');
+    if (k === 'oyasumi') return badge('おやすみ', '#5B6AD6', '#1C1660', '#FFE7AE', '#E8F0FF');
+    return '';
+  }
+  function stampEl(k, s) { if (k === 'flame') return F(S.color, s * 0.8); const e = document.createElement('span'); e.style.display = 'inline-flex'; e.innerHTML = stampSvg(k, s); return e; }
+  let stampCb = null;
+  function pickStamp(sub, cb) {
+    stampCb = cb; $('#stampSub').textContent = sub; const g = $('#stampGrid'); g.innerHTML = '';
+    STAMPS.forEach(([k, n], i) => { const b = document.createElement('button'); b.className = 'stamp'; b.appendChild(stampEl(k, 54)); b.insertAdjacentHTML('beforeend', `<span>${n}</span>`); b.onclick = () => { V(15); closeSheet(); const f = stampCb; stampCb = null; f && f(k); }; g.appendChild(pop(b, i)); });
+    openSheet('sStamp');
+  }
+
   // ---------- state ----------
   const KEY = 'tomoshibi.v2';
   const genId = () => 'TMS-' + Array.from({ length: 2 }, () => String(Math.floor(1000 + Math.random() * 9000))).join('-');
-  const defaults = () => ({ onboarded: false, name: '', id: genId(), color: 'tomoshibi', lang: 'ja', status: '', statusAt: 0, points: 0, streak: 0, lastDay: '', lit: 0, joined: ['yofukashi', 'world'], msgs: {}, theme: 'auto', notif: [], created: Date.now(), tr: true, seen: {} });
+  const defaults = () => ({ onboarded: false, name: '', id: genId(), color: 'tomoshibi', lang: 'ja', status: '', statusAt: 0, points: 0, streak: 0, lastDay: '', lit: 0, joined: ['yofukashi', 'world'], msgs: {}, theme: 'night', notif: [], created: Date.now(), tr: true, seen: {}, stamps: [] });
   let S; try { S = Object.assign(defaults(), JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { S = defaults(); }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 
@@ -55,10 +90,9 @@
   const pad = n => String(n).padStart(2, '0');
   const jstStr = (sec = true) => { const d = jst(); return `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}` + (sec ? ':' + pad(d.getUTCSeconds()) : ''); };
   const dayKey = d => `${d.getUTCFullYear()}-${d.getUTCMonth() + 1}-${d.getUTCDate()}`;
-  function phase() { if (S.theme === 'day') return 'day'; if (S.theme === 'night') return 'night'; const h = jst().getUTCHours(); return h >= 19 || h < 5 ? 'night' : (h < 7 || h >= 17) ? 'dusk' : 'day'; }
+  function phase() { if (S.theme === 'day') return 'day'; if (S.theme !== 'auto') return 'night'; const h = jst().getUTCHours(); return h >= 19 || h < 5 ? 'night' : (h < 7 || h >= 17) ? 'dusk' : 'day'; }
   function applyTheme() {
-    const p = phase(); document.documentElement.dataset.ui = p === 'night' ? 'night' : 'day';
-    $('meta[name=theme-color]').content = p === 'night' ? '#0E0B25' : '#F7F5FF';
+    const p = phase();
     if (window.World && World.ok) World.setTheme(p);
     if (map && map.setConfigProperty) { try { map.setConfigProperty('basemap', 'lightPreset', preset()); } catch (e) {} }
   }
@@ -105,7 +139,7 @@
         const w = document.createElement('div'); w.style.cssText = 'display:flex;flex-direction:column;align-items:center'; w.innerHTML = `<span class="obub" style="font-size:12px;padding:6px 11px">${t}</span>`; w.appendChild(F(c, 46)); orb(x, y, w, i * 0.4);
       });
     } else if (s.hero === 'lang') {
-      [[-110, -120, 'Hello', '英語'], [100, -100, '안녕하세요', '韓国語'], [-120, 50, 'Hola', 'スペイン語'], [110, 70, '你好', '中国語']].forEach(([w, l], i, a) => orb(a[i][0], a[i][1], `<span class="obub">${a[i][2]}<small>→ こんにちは</small></span>`, i * 0.5));
+      [[-96, -124, 'Hello', '英語'], [84, -96, '안녕하세요', '韓国語'], [-100, 44, 'Hola', 'スペイン語'], [96, 70, '你好', '中国語']].forEach(([w, l], i, a) => orb(a[i][0], a[i][1], `<span class="obub">${a[i][2]}<small>→ こんにちは</small></span>`, i * 0.5));
     } else {
       orb(0, 118, `<span class="obub" style="padding:10px 16px;background:linear-gradient(135deg,#2A1E86,#5B4CFF 55%,#FF7AA8);color:#fff;font-size:12px;letter-spacing:.2em">TOMOSHIBI ID</span>`, 0.2);
       [[-120, -90, 'device', 'スマホ'], [118, -96, 'globe', 'PC'], [-118, 40, 'tv', 'テレビ'], [118, 34, 'users', '広場']].forEach(([x, y, n, t], i) => orb(x, y, `<span class="obub">${ic(n)}${t}</span>`, i * 0.4));
@@ -203,7 +237,18 @@
     el.onclick = ev => { ev.stopPropagation(); const now = Date.now(); taps = taps.filter(t => now - t < 900); taps.push(now); if (taps.length >= 3) { taps = []; V([60, 80, 60]); openSheet('sSos'); } else { V(10); el.classList.remove('ping'); void el.offsetWidth; el.classList.add('ping'); } };
     meMarker = new mapboxgl.Marker({ element: el, anchor: 'bottom' }).setLngLat(me).addTo(map);
     $('#nearTxt').textContent = `近くに ${D.NEARBY.length} の灯`;
+    renderStamps();
   }
+  let stampMarkers = [];
+  function renderStamp(s) {
+    if (!map) return; const el = document.createElement('div'); el.className = 'smk'; el.appendChild(stampEl(s.k, 58));
+    const h = Math.min(24, Math.max(1, Math.ceil((s.at + 864e5 - Date.now()) / 3600e3))); el.insertAdjacentHTML('beforeend', `<small>あと${h}時間</small>`);
+    el.onclick = ev => { ev.stopPropagation(); V(10); el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; };
+    stampMarkers.push(new mapboxgl.Marker({ element: el, anchor: 'bottom' }).setLngLat(s.ll).addTo(map));
+  }
+  function renderStamps() { stampMarkers.forEach(m => m.remove()); stampMarkers = []; S.stamps = (S.stamps || []).filter(s => Date.now() - s.at < 864e5); save(); S.stamps.forEach(renderStamp); }
+  function dropStamp(k) { const s = { k, ll: [me[0] + (Math.random() - 0.5) * 0.004, me[1] + (Math.random() - 0.3) * 0.003], at: Date.now() }; S.stamps.push(s); save(); renderStamp(s); addPts(3); toast('スタンプを置きました。24時間で消えます', S.color); }
+  $('#stampBtn').onclick = () => pickStamp('地図に置くと、24時間で消えます', dropStamp);
   function updateMe() {
     if (meMarker) { const b = meMarker.getElement().querySelector('.mk-b'); b.textContent = S.status; }
     if (window.World && World.ok) World.setMe({ status: S.status, color: S.color });
@@ -235,7 +280,7 @@
   function renderNotif() {
     const l = $('#ntList'); l.innerHTML = '';
     if (!S.notif.length) { l.innerHTML = '<p class="s" style="color:var(--sub);padding:20px 0;text-align:center">まだありません</p>'; return; }
-    S.notif.forEach(n => { const r = document.createElement('div'); r.className = 'nt'; const a = document.createElement('i'); a.className = 'av'; a.appendChild(F(n.c, 34)); r.appendChild(a); const m = Math.max(1, Math.round((Date.now() - n.at) / 60000)); r.insertAdjacentHTML('beforeend', `<div><b>「${esc(n.w)}」の灯が見てる</b><small>${m < 60 ? m + '分前' : Math.round(m / 60) + '時間前'}</small></div>`); l.appendChild(r); });
+    S.notif.forEach(n => { const r = document.createElement('div'); r.className = 'nt'; const a = document.createElement('i'); a.className = 'av'; a.appendChild(F(n.c, 34)); r.appendChild(a); const m = Math.max(1, Math.round((Date.now() - n.at) / 60000)); pop(r, l.children.length); r.insertAdjacentHTML('beforeend', `<div><b>「${esc(n.w)}」の灯が見てる</b><small>${m < 60 ? m + '分前' : Math.round(m / 60) + '時間前'}</small></div>`); l.appendChild(r); });
   }
 
   // ---------- world ----------
@@ -248,7 +293,7 @@
     World.setCounts(DCOUNT()); World.setTheme(phase()); World.setMe({ status: S.status, color: S.color });
     const st = $('#wStrip'); st.innerHTML = '';
     World.DISTRICTS.forEach(d => { const b = document.createElement('button'); b.className = 'wd'; b.style.setProperty('--c', d.col); b.style.setProperty('--c2', shade(d.col)); b.style.setProperty('--c3', d.col + '66');
-      b.innerHTML = `<i class="dot">${ic(DICON[d.kind])}</i><b>${d.name}</b><small>${(DCOUNT()[d.id] || 0).toLocaleString()} 人</small>`; b.onclick = () => { V(10); World.flyTo(d.id); }; st.appendChild(b); });
+      b.innerHTML = `<i class="gorb">${ic(DICON[d.kind])}</i><b>${d.name}</b><small>${(DCOUNT()[d.id] || 0).toLocaleString()} 人</small>`; b.onclick = () => { V(10); World.flyTo(d.id); }; st.appendChild(pop(b, st.children.length + 2)); });
     World.on('district', d => {
       $('#wpIc').style.setProperty('--c', d.col); $('#wpIc').style.setProperty('--c2', shade(d.col)); $('#wpIc').innerHTML = ic(DICON[d.kind]);
       $('#wpName').textContent = d.name; $('#wpSub').textContent = d.sub;
@@ -258,6 +303,7 @@
     });
     World.on('overview', () => { $('#wPanel').classList.remove('on'); $('#wStrip').classList.remove('off'); });
     World.on('hub', () => toast('ともしびの灯台 ― みんなの灯が集まる場所', 'tomoshibi'));
+    World.on('whale', () => { V([20, 40, 20]); toast('地球クジラ ― 世界中の灯をのせて泳いでいる', 'tsuki'); });
     return true;
   }
   const shade = h => { const n = parseInt(h.slice(1), 16); const f = x => Math.max(0, Math.round(x * 0.72)).toString(16).padStart(2, '0'); return '#' + f(n >> 16 & 255) + f(n >> 8 & 255) + f(n & 255); };
@@ -286,9 +332,8 @@
   let cat = 'すべて';
   function roomCard(r) {
     const b = document.createElement('button'); b.className = 'rc'; b.style.setProperty('--c', r.col); b.style.setProperty('--c2', r.col2);
-    const cov = document.createElement('div'); cov.className = 'cov'; cov.innerHTML = ic(r.icon) + (r.live ? '<span class="live-tag">LIVE</span>' : r.langs.length > 1 ? `<span class="langs">${r.langs.slice(0, 3).map(l => `<i>${l.toUpperCase()}</i>`).join('')}</span>` : '');
-    [...new Set(r.msgs.map(m => m.c))].slice(0, 3).forEach((c, i) => cov.appendChild(F(c, i === 1 ? 46 : 38, true)));
-    b.appendChild(cov); b.insertAdjacentHTML('beforeend', `<b>${esc(r.name)}</b><small>${r.online.toLocaleString()} 人がいま灯してる</small>`);
+    b.innerHTML = `<div class="top"><i class="gorb" style="--c:${r.col};--c2:${r.col2}">${ic(r.icon)}</i>${r.live ? '<span class="live-tag">LIVE</span>' : r.langs.length > 1 ? `<span class="langs">${r.langs.slice(0, 3).map(l => `<i>${l.toUpperCase()}</i>`).join('')}</span>` : ''}</div><div class="flames"></div><b>${esc(r.name)}</b><small>${r.online.toLocaleString()} 人がいま灯してる</small>`;
+    const fl = b.querySelector('.flames'); [...new Set(r.msgs.map(m => m.c))].slice(0, 3).forEach((c, i) => fl.appendChild(F(c, i === 1 ? 50 : 40, true)));
     b.onclick = () => openRoom(r.id); return b;
   }
   function renderRooms() {
@@ -297,7 +342,8 @@
     const h = $('#heroRoom'); h.innerHTML = `<span class="tag">${ic('translate')}自動翻訳つき</span><h3>世界の窓</h3><p>英語・韓国語・中国語・スペイン語。<br>相手のことばが、日本語で届きます。</p><div class="bubs"><span>Hello from Toronto!</span><span>トロントからこんにちは！</span></div><button class="btn">のぞいてみる</button>`;
     h.querySelector('.btn').onclick = () => openRoom('world'); h.style.display = (cat === 'すべて' || cat === '世界') && !q ? '' : 'none';
     const jn = $('#rJoined'), al = $('#rAll'); jn.innerHTML = al.innerHTML = '';
-    D.ROOMS.filter(ok).forEach(r => (S.joined.includes(r.id) ? jn : al).appendChild(roomCard(r)));
+    let ci = 0; D.ROOMS.filter(ok).forEach(r => (S.joined.includes(r.id) ? jn : al).appendChild(pop(roomCard(r), ci++)));
+    pop(h, 0);
     jn.previousElementSibling.style.display = jn.children.length ? '' : 'none';
   }
   $('#rq').oninput = () => renderRooms();
@@ -318,7 +364,7 @@
     clearInterval(liveT); if (room.live) liveT = setInterval(() => { if (Math.random() < 0.7) flyer(D.REACTS[Math.floor(Math.random() * D.REACTS.length)], $('#room')); if (Math.random() < 0.18) botSay(); }, 900);
   }
   const uniq = a => { const s = new Set(); return a.filter(x => !s.has(x.u) && s.add(x.u)); };
-  function leaveRoom() { clearInterval(liveT); clearTimeout(botT); room = null; }
+  function leaveRoom() { endCall(); clearInterval(liveT); clearTimeout(botT); room = null; }
   function addPtsQuiet(n) { S.points += n; save(); }
   function flyer(r, host, mine) {
     const e = document.createElement('span'); e.className = 'flyer'; e.textContent = r.k; e.style.setProperty('--c', r.c); e.style.setProperty('--dx', (Math.random() * 80 - 40) + 'px');
@@ -331,6 +377,7 @@
     if (!mine) { const a = document.createElement('i'); a.className = 'av'; a.appendChild(F(m.c, 30)); w.appendChild(a); }
     const col = document.createElement('div'); col.style.minWidth = '0';
     if (!mine) col.insertAdjacentHTML('beforeend', `<div class="who">${esc(m.u)}</div>`);
+    if (m.stamp) { const sk = document.createElement('div'); sk.className = 'stk'; sk.appendChild(stampEl(m.stamp, 96)); col.appendChild(sk); w.appendChild(col); return w; }
     const showTr = foreign && S.tr;
     const bb = document.createElement('div'); bb.className = 'bb'; bb.textContent = showTr ? m.ja : m.t; col.appendChild(bb);
     if (showTr) { const tr = document.createElement('div'); tr.className = 'tr'; tr.innerHTML = `${ic('translate')}${D.LANG_NAME[m.l] || ''}から翻訳 ・ <button>原文</button>`; tr.querySelector('button').onclick = () => { let o = bb.querySelector('.orig'); if (o) o.remove(); else { o = document.createElement('div'); o.className = 'orig'; o.textContent = m.t; bb.appendChild(o); } }; col.appendChild(tr); }
@@ -359,12 +406,49 @@
     }
     if (room === r0) { clearTimeout(botT); botT = setTimeout(botSay, 900 + Math.random() * 1200); }
   };
+  function sendStamp(k) {
+    if (!room) return; const m = { u: S.name || 'あなた', c: S.color, l: S.lang, t: '', stamp: k, mine: 1, at: Date.now() };
+    (S.msgs[room.id] = S.msgs[room.id] || []).push(m); S.msgs[room.id] = S.msgs[room.id].slice(-60); save();
+    const box = $('#msgs'); box.appendChild(msgEl(m)); box.scrollTop = box.scrollHeight; addPtsQuiet(2);
+    clearTimeout(botT); const r0 = room; botT = setTimeout(() => room === r0 && botSay(), 1000 + Math.random() * 1200);
+  }
+  $('#stkBtn').onclick = () => pickStamp('この部屋に送ります', sendStamp);
+  function flyStamp(k, host, from) {
+    const e = document.createElement('span'); e.className = 'flyer st'; e.style.setProperty('--dx', (Math.random() * 60 - 30) + 'px'); e.appendChild(stampEl(k, 72));
+    const hb = host.getBoundingClientRect(), fb = from ? from.getBoundingClientRect() : { left: hb.width / 2, top: hb.height - 200, width: 0 };
+    e.style.left = (fb.left - hb.left + fb.width / 2 - 36) + 'px'; e.style.top = (fb.top - hb.top - 40) + 'px'; host.appendChild(e); setTimeout(() => e.remove(), 2300);
+  }
+  // ---- call (demo; mic level is local only) ----
+  const call = { on: false, mic: false, ear: false, stream: null, ctx: null, raf: 0, tk: 0 };
+  function startCall() {
+    if (!room) return; call.on = true; const g = $('#callGrid'); g.innerHTML = '';
+    const ppl = [{ u: 'あなた', c: S.color, me: 1 }, ...uniq(room.msgs.concat(room.bots).map(m => ({ u: m.u, c: m.c }))).slice(0, 4)];
+    ppl.forEach((p, i) => { const d = document.createElement('div'); d.className = 'cp' + (p.me ? ' me' : ''); const cc = document.createElement('i'); cc.className = 'cc'; cc.appendChild(F(p.c, 40)); if (p.me) cc.insertAdjacentHTML('beforeend', `<i class="mute">${ic('micoff')}</i>`); d.appendChild(cc); d.insertAdjacentHTML('beforeend', `<span>${esc(p.u)}</span>`); g.appendChild(pop(d, i)); });
+    $('#callSub').textContent = `${ppl.length}人 ・ デモ`; $('#call').classList.add('on'); $('#callBtn').classList.remove('gold'); setMicUI(); V([20, 40]);
+    clearInterval(call.tk); call.tk = setInterval(() => { const ps = [...g.querySelectorAll('.cp:not(.me)')]; ps.forEach(p => p.classList.remove('tk')); const a = ps[Math.floor(Math.random() * ps.length)]; if (a && Math.random() < 0.75) a.classList.add('tk'); }, 1400);
+    toast('通話に入りました（デモ）', S.color);
+  }
+  function endCall() { if (!call.on) return; call.on = false; $('#call').classList.remove('on'); $('#callBtn').classList.add('gold'); clearInterval(call.tk); stopMic(); V(15); }
+  async function startMic() {
+    try {
+      call.stream = await navigator.mediaDevices.getUserMedia({ audio: true }); const AC = window.AudioContext || window.webkitAudioContext; call.ctx = new AC();
+      const an = call.ctx.createAnalyser(); an.fftSize = 512; call.ctx.createMediaStreamSource(call.stream).connect(an); const buf = new Uint8Array(an.fftSize); const meEl = $('#callGrid .cp.me');
+      const loop = () => { if (!call.mic) return; an.getByteTimeDomainData(buf); let s = 0; for (const v of buf) { const x = (v - 128) / 128; s += x * x; } meEl && meEl.style.setProperty('--lv', Math.min(1, Math.sqrt(s / buf.length) * 6).toFixed(3)); call.raf = requestAnimationFrame(loop); }; loop(); return true;
+    } catch (e) { toast('マイクを使えませんでした'); return false; }
+  }
+  function stopMic() { call.mic = false; cancelAnimationFrame(call.raf); if (call.stream) call.stream.getTracks().forEach(x => x.stop()); call.stream = null; if (call.ctx) call.ctx.close().catch(() => {}); call.ctx = null; const m = $('#callGrid .cp.me'); m && m.style.setProperty('--lv', 0); setMicUI(); }
+  function setMicUI() { const b = $('#cMic'); b.classList.toggle('gold', call.mic); b.classList.toggle('off', !call.mic); b.innerHTML = ic(call.mic ? 'mic' : 'micoff'); $('#cMicL').textContent = call.mic ? 'マイク ON' : 'マイク OFF'; $('#cEar').classList.toggle('gold', call.ear); const m = $('#callGrid .cp.me .mute'); if (m) m.style.display = call.mic ? 'none' : ''; }
+  $('#callBtn').onclick = () => call.on ? endCall() : startCall();
+  $('#cMic').onclick = async () => { if (call.ear) { toast('聞き専のあいだはマイクを使えません'); V(60); return; } if (call.mic) { stopMic(); return; } call.mic = true; setMicUI(); V(12); if (!(await startMic())) { call.mic = false; setMicUI(); } };
+  $('#cEar').onclick = () => { call.ear = !call.ear; if (call.ear && call.mic) stopMic(); setMicUI(); V(10); toast(call.ear ? '聞き専にしました' : '聞き専をやめました'); };
+  $('#cStamp').onclick = () => pickStamp('通話のみんなに送ります', k => flyStamp(k, $('#room'), $('#callGrid .cp.me')));
+  $('#cEnd').onclick = endCall;
   function botSay() {
     if (!room) return; const r0 = room, box = $('#msgs');
     const ty = document.createElement('div'); ty.className = 'msg'; ty.innerHTML = '<i class="av"></i><div class="bb typing"><i></i><i></i><i></i></div>';
     const b = room.bots[Math.floor(Math.random() * room.bots.length)]; ty.firstChild.appendChild(F(b.c, 30));
     box.appendChild(ty); box.scrollTop = box.scrollHeight;
-    setTimeout(() => { ty.remove(); if (room !== r0) return; const m = Object.assign({}, b, { at: Date.now() }); box.appendChild(msgEl(m)); box.scrollTop = box.scrollHeight; }, 1200 + Math.random() * 900);
+    setTimeout(() => { ty.remove(); if (room !== r0) return; const m = Object.assign({}, b, { at: Date.now() }, Math.random() < 0.22 ? { stamp: STAMPS[1 + Math.floor(Math.random() * 7)][0] } : {}); box.appendChild(msgEl(m)); box.scrollTop = box.scrollHeight; }, 1200 + Math.random() * 900);
   }
   const TRC = {};
   async function translate(text, from, to) {
@@ -389,7 +473,7 @@
   function renderWatch() {
     const sp = $('#wtab-sports'); sp.innerHTML = '';
     D.ROOMS.filter(r => r.live).forEach(r => { const b = document.createElement('button'); b.className = 'wcard'; b.style.setProperty('--c', r.col); b.style.setProperty('--c2', r.col2);
-      b.innerHTML = `<i class="ico">${ic(r.sicon || r.icon)}</i><div><b>${esc(r.name)}</b><small>${esc(r.desc)}<br>● ${r.online.toLocaleString()} 人が観戦中</small></div><span class="go">${ic('chev')}</span>`; b.onclick = () => openRoom(r.id); sp.appendChild(b); });
+      b.innerHTML = `<i class="gorb" style="--c:${r.col};--c2:${r.col2}">${ic(r.sicon || r.icon)}</i><div><b>${esc(r.name)}</b><small>${esc(r.desc)}<br>● ${r.online.toLocaleString()} 人が観戦中</small></div><span class="go">${ic('chev')}</span>`; b.onclick = () => openRoom(r.id); sp.appendChild(pop(b, sp.children.length)); });
     const au = $('#audience'); if (!au.children.length) ['tomoshibi', 'aobi', 'sakura', 'tsuki', 'wakaba', 'tomoshibi'].forEach((c, i) => { const f = F(c, i === 2 ? 58 : 46); f.style.animationDelay = -i * 0.17 + 's'; au.appendChild(f); });
     const tr = $('#tReacts'); if (!tr.children.length) D.REACTS.forEach(r => { const b = document.createElement('button'); b.textContent = r.k; b.style.setProperty('--c', r.c); b.onclick = () => { V(12); flyer(r, $('#watch'), true); }; tr.appendChild(b); });
     renderEvents();
@@ -407,9 +491,9 @@
   function renderEvents() {
     const ev = $('#wtab-events'); ev.innerHTML = '';
     D.EVENTS.forEach(e => { const b = document.createElement('div'); b.className = 'wcard'; b.style.setProperty('--c', e.col); b.style.setProperty('--c2', shade(e.col));
-      b.innerHTML = `<i class="ico">${ic(e.id === 'dawn' ? 'sun' : e.id === 'meteor' ? 'spark' : 'star')}</i><div><b>${e.name}</b><small>${e.when}（日本時間）<br>${e.desc}</small></div><div class="cd"><small>あと</small><b data-cd="${e.id}">--</b></div>`;
-      const go = document.createElement('button'); go.className = 'btn ghost sm'; go.style.cssText = 'position:absolute;right:14px;bottom:12px;width:auto;padding:0 14px;height:34px;font-size:12px'; go.textContent = 'いま見てみる'; go.onclick = () => runEvent(e.id); b.appendChild(go); b.style.paddingBottom = '54px';
-      ev.appendChild(b); });
+      b.innerHTML = `<i class="gorb" style="--c:${e.col};--c2:${shade(e.col)}">${ic(e.id === 'dawn' ? 'sun' : e.id === 'meteor' ? 'spark' : 'star')}</i><div><b>${e.name}</b><small>${e.when}（日本時間）<br>${e.desc}</small></div><div class="cd"><small>あと</small><b data-cd="${e.id}">--</b></div>`;
+      const go = document.createElement('button'); go.className = 'btn ghost sm'; go.style.cssText = 'position:absolute;right:16px;bottom:16px;width:auto;padding:0 16px;height:36px;font-size:12px'; go.textContent = 'いま見てみる'; go.onclick = () => runEvent(e.id); b.appendChild(go); b.style.paddingBottom = '64px';
+      ev.appendChild(pop(b, ev.children.length)); });
     ev.insertAdjacentHTML('beforeend', '<div class="note">' + ic('clock') + '<span>イベントは日本時間で、全員の画面で同時に始まります。アプリを開いていれば自動で見られます。</span></div>');
     updateCountdowns();
   }
@@ -450,13 +534,13 @@
     const lg = $('#meLang'); lg.innerHTML = ''; D.LANGS.forEach(l => { const c = document.createElement('button'); c.className = 'chip' + (l.id === S.lang ? ' on' : ''); c.textContent = l.name; c.onclick = () => { S.lang = l.id; save(); V(8); renderMe(); }; lg.appendChild(c); });
     $$('#meTheme .chip').forEach(c => { c.classList.toggle('on', c.dataset.v === S.theme); c.onclick = () => { S.theme = c.dataset.v; save(); V(8); applyTheme(); renderMe(); }; });
     const P = [
-      ['pin', '#4DABF7', '位置はぼかして使う', '正確な位置は保存せず、約400mの区画に丸めて表示します。', 1],
-      ['device', '#7C5CFF', '記録はこの端末の中だけ', '呼び名・会話・ポイントは、いまはこの端末にだけ保存されます。', 1],
-      ['cloud', '#20C997', '外に送るのは最小限', '地図（Mapbox）・翻訳（MyMemory）・動画（YouTube）を使うときだけ、必要な情報を送ります。', 1],
-      ['shield', '#FF922B', '荒らしを入りにくく', '吹き出しは20文字まで。通報・ブロックはサーバー版で追加します。', 0],
-      ['users', '#F06595', 'ひとつのIDで、どの端末からも', 'スマホ・PC・タブレットから同じ灯で入れるようにするのは、サーバー版からです。', 0],
+      ['pin', '#74C0FC', '位置はぼかして使う', '正確な位置は保存せず、約400mの区画に丸めて表示します。', 1],
+      ['device', '#8E7CFF', '記録はこの端末の中だけ', '呼び名・会話・ポイントは、いまはこの端末にだけ保存されます。', 1],
+      ['cloud', '#63E6BE', '外に送るのは最小限', '地図（Mapbox）・翻訳（MyMemory）・動画（YouTube）を使うときだけ、必要な情報を送ります。', 1],
+      ['shield', '#FFD27A', '荒らしを入りにくく', '吹き出しは20文字まで。通報・ブロックはサーバー版で追加します。', 0],
+      ['users', '#FF8FB1', 'ひとつのIDで、どの端末からも', 'スマホ・PC・タブレットから同じ灯で入れるようにするのは、サーバー版からです。', 0],
     ];
-    $('#privacy').innerHTML = P.map(([i, c, b, s, ok]) => `<div class="li"><i class="ico" style="--c:${c}">${ic(i)}</i><div><b>${b}</b><small>${s}</small></div>${ok ? `<span class="ok">${ic('check')}</span>` : '<span class="chip-l" style="background:var(--card2);color:var(--sub);margin-left:auto;flex:none">予定</span>'}</div>`).join('');
+    $('#privacy').innerHTML = P.map(([i, c, b, s, ok]) => `<div class="li pop-in"><i class="gorb" style="--c:${c};--c2:${shade(c)}">${ic(i)}</i><div><b>${b}</b><small>${s}</small></div>${ok ? `<span class="ok">${ic('check')}</span>` : '<span class="chip-l" style="color:var(--sub);margin-left:auto;flex:none">予定</span>'}</div>`).join('');
   }
   $('#sosOpen').onclick = () => openSheet('sSos');
   let resetArm = 0; $('#resetBtn').onclick = () => { if (Date.now() - resetArm < 3000) { localStorage.removeItem(KEY); location.reload(); } else { resetArm = Date.now(); toast('もう一度押すと、すべて消えます'); V(40); } };
@@ -471,5 +555,5 @@
     else enterHome();
   }, 2500);
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
-  window.__T = { S, openRoom, openWatch, enterWorld, exitWorld, runEvent, renderMe, openPage, openSheet, show, onbRender, goCreate, openStatus, setSlide: i => { si = i; onbRender(); } };
+  window.__T = { S, startCall, pickStamp, sendStamp: k => sendStamp(k), dropStamp: k => dropStamp(k), openRoom, openWatch, enterWorld, exitWorld, runEvent, renderMe, openPage, openSheet, show, onbRender, goCreate, openStatus, setSlide: i => { si = i; onbRender(); } };
 })();

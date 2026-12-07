@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="ja" data-ui="day">
+<html lang="ja">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>ともしび</title>
-<meta name="theme-color" content="#140E46">
+<meta name="theme-color" content="#0A1228">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;800;900&family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
 <link href="https://api.mapbox.com/mapbox-gl-js/v3.9.0/mapbox-gl.css" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
 </head>
@@ -30,7 +30,7 @@
     <button class="round sm" id="bellBtn" aria-label="おしらせ"><i data-ic="bell"></i><i class="badge" id="bellBadge"></i></button>
   </div>
   <div class="hud-side">
-    <button class="round" id="watchBtn" aria-label="ウォッチ"><i data-ic="play"></i></button>
+    <div class="col"><button class="round" id="stampBtn" aria-label="スタンプ"><i data-ic="sticker"></i></button><button class="round" id="watchBtn" aria-label="ウォッチ"><i data-ic="play"></i></button></div>
     <button class="round" id="locBtn" aria-label="現在地"><i data-ic="target"></i></button>
   </div>
   <nav class="dock">
@@ -70,12 +70,23 @@
 </section>
 
 <section id="room" class="page">
-  <div class="ph"><button class="round sm" data-back aria-label="もどる"><i data-ic="back"></i></button><i class="rm-ic" id="rmIc"></i><div style="flex:1;min-width:0"><h1 id="rmName"></h1><div class="sub" id="rmSub"></div></div><button class="tr-tog on" id="trTog"><i data-ic="translate"></i>翻訳</button></div>
+  <div class="ph"><button class="round sm" data-back aria-label="もどる"><i data-ic="back"></i></button><i class="rm-ic" id="rmIc"></i><div style="flex:1;min-width:0"><h1 id="rmName"></h1><div class="sub" id="rmSub"></div></div><button class="round sm gold" id="callBtn" aria-label="通話"><i data-ic="phone"></i></button><button class="tr-tog on" id="trTog" aria-label="自動翻訳"><i data-ic="translate"></i></button></div>
   <div id="liveHd"></div>
   <div class="members" id="rmMembers"></div>
   <div class="msgs" id="msgs"></div>
   <div class="reacts hide" id="reacts"></div>
-  <form class="composer" id="composer"><label class="field"><input id="msgIn" maxlength="120" placeholder="メッセージ" autocomplete="off"></label><button class="send" aria-label="送信"><i data-ic="send"></i></button></form>
+  <div class="call" id="call">
+    <div class="call-hd"><b>灯の通話</b><small id="callSub">デモ</small></div>
+    <div class="call-grid" id="callGrid"></div>
+    <div class="call-ctl">
+      <div class="ctl"><button class="round off" id="cMic" aria-label="マイク"><i data-ic="micoff"></i></button><span id="cMicL">マイク OFF</span></div>
+      <div class="ctl"><button class="round" id="cEar" aria-label="聞き専"><i data-ic="headphones"></i></button><span>聞き専</span></div>
+      <div class="ctl"><button class="round gold" id="cStamp" aria-label="スタンプ"><i data-ic="sticker"></i></button><span>スタンプ</span></div>
+      <div class="ctl"><button class="round end" id="cEnd" aria-label="そっと離れる"><i data-ic="phonedown"></i></button><span>そっと離れる</span></div>
+    </div>
+    <div class="note"><i data-ic="info"></i><span>マイクの声は、この端末で光の動きに使うだけで、まだ誰にも送られません。みんなと話せるのはサーバー版からです。</span></div>
+  </div>
+  <form class="composer" id="composer"><button type="button" class="round sm" id="stkBtn" aria-label="スタンプ"><i data-ic="sticker"></i></button><label class="field"><input id="msgIn" maxlength="120" placeholder="メッセージ" autocomplete="off"></label><button class="round gold send" aria-label="送信"><i data-ic="send"></i></button></form>
 </section>
 
 <section id="watch" class="page">
@@ -100,16 +111,16 @@
   <div class="pb">
     <div class="idcard" id="idcard"></div>
     <div class="label">あなたの灯</div>
-    <div class="card" style="padding:16px"><div class="swatches" id="meSw"></div></div>
+    <div class="swatches" id="meSw"></div>
     <div class="label">話すことば</div>
     <div class="chips" id="meLang"></div>
-    <div class="label">見た目</div>
-    <div class="seg2" id="meTheme"><button class="chip" data-v="auto">時間で自動</button><button class="chip" data-v="day">昼</button><button class="chip" data-v="night">夜</button></div>
+    <div class="label">地図とワールドの明るさ</div>
+    <div class="seg2" id="meTheme"><button class="chip" data-v="night">夜（標準）</button><button class="chip" data-v="auto">時間で自動</button><button class="chip" data-v="day">昼</button></div>
     <div class="label">あなたを守る仕組み</div>
     <div class="list" id="privacy"></div>
     <div class="label">こまったとき</div>
-    <div class="list"><button class="li" id="sosOpen"><i class="ico" style="--c:#F06595"><i data-ic="heart"></i></i><div><b>つらいときの相談先</b><small>地図で自分の灯を3回タップしても開けます</small></div></button>
-    <button class="li" id="resetBtn"><i class="ico" style="--c:#868E96"><i data-ic="reset"></i></i><div><b>はじめからやり直す</b><small>この端末の記録をすべて消します</small></div></button></div>
+    <div class="list"><button class="li" id="sosOpen"><i class="gorb" style="--c:#FF8FB1;--c2:#C2456E"><i data-ic="heart"></i></i><div><b>つらいときの相談先</b><small>地図で自分の灯を3回タップしても開けます</small></div></button>
+    <button class="li" id="resetBtn"><i class="gorb" style="--c:#8A93BE;--c2:#4A5080"><i data-ic="reset"></i></i><div><b>はじめからやり直す</b><small>この端末の記録をすべて消します</small></div></button></div>
     <p style="text-align:center;color:var(--sub);font-size:11px;margin-top:22px;line-height:1.8">ともしび プロトタイプ ・ 表示されている他の人の灯や会話はサンプルです</p>
   </div>
 </section>
@@ -117,11 +128,12 @@
 <!-- ================= SHEETS ================= -->
 <div id="scrim"></div>
 <div class="sheet" id="sNotif"><h2>おしらせ</h2><p class="s">あなたの灯を見てくれた人たち</p><div id="ntList" style="margin-top:10px"></div></div>
+<div class="sheet" id="sStamp"><h2>スタンプ</h2><p class="s" id="stampSub">ひとつ選んでね</p><div class="stamps" id="stampGrid"></div></div>
 <div class="sheet" id="sSos">
   <h2>ひとりで抱えないで</h2>
   <p class="s">つらいときは、人に頼っていいんです。この画面から誰かが駆けつけることはできません。命の危険があるときは、すぐに 110 か 119 へ。</p>
   <a class="btn sos-a" href="tel:0120279338" style="margin-top:16px">よりそいホットライン 0120-279-338</a>
-  <a class="btn ind sos-a" href="tel:0570783556">いのちの電話 0570-783-556</a>
+  <a class="btn silver sos-a" href="tel:0570783556">いのちの電話 0570-783-556</a>
   <p class="s" style="font-size:11px;margin:12px 0">番号や受付時間は変わることがあります。</p>
   <button class="btn ghost" data-close>とじる</button>
 </div>

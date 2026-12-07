@@ -1,0 +1,7 @@
+(function(){
+function Map(o){this.o=o;this.el=document.getElementById(o.container);this.el.style.background='radial-gradient(120% 80% at 50% 30%,#2a3a6a,#0d1530)';this.el.style.backgroundImage='linear-gradient(115deg,transparent 48%,rgba(120,150,220,.35) 49%,rgba(120,150,220,.35) 51%,transparent 52%),linear-gradient(20deg,transparent 60%,rgba(90,140,220,.45) 61%,rgba(90,140,220,.45) 63%,transparent 64%),radial-gradient(120% 80% at 50% 30%,#2a3a6a,#0d1530)';this.c=o.center;this.h={};var s=this;setTimeout(function(){(s.h['style.load']||[]).forEach(f=>f());(s.h.load||[]).forEach(f=>f())},50)}
+Map.prototype={on(e,f){(this.h[e]=this.h[e]||[]).push(f)},addControl(){},setConfigProperty(){},flyTo(){},jumpTo(){},easeTo(){},_s:{},_l:{},addSource(i,o){this._s[i]={setData(){}}},getSource(i){return this._s[i]},addLayer(o){this._l[o.id]=o},getLayer(i){return this._l[i]},setTerrain(){},setFog(){},setPaintProperty(){},setLayoutProperty(){},getCenter(){return{lng:this.c[0],lat:this.c[1]}}};
+function Marker(o){this.e=o.element}
+Marker.prototype={setLngLat(l){this.l=l;return this},addTo(m){var r=m.el,dx=(this.l[0]-m.c[0])*9000,dy=(this.l[1]-m.c[1])*-11000;this.e.style.position='absolute';this.e.style.left=(r.clientWidth/2+dx)+'px';this.e.style.top=(r.clientHeight*0.55+dy)+'px';this.e.style.transform='translate(-50%,-100%)';r.appendChild(this.e);return this},remove(){this.e.remove()},getElement(){return this.e}};
+window.mapboxgl={Map,Marker,AttributionControl:function(){},accessToken:''};
+})();

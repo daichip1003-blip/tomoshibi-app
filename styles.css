@@ -28,6 +28,12 @@ svg.ic{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;str
 @keyframes ripple{to{transform:scale(3);opacity:0}}
 .float{animation:float 3.6s ease-in-out infinite}@keyframes float{50%{transform:translateY(-10px)}}
 
+/* ---- 3D avatar (sprite strips + live canvas) ---- */
+.flame.ava3d{animation:ava 2.4s steps(24) infinite}
+@keyframes ava{from{background-position:0 0}to{background-position:calc(var(--fw) * -24) 0}}
+.flame.ava3d.bust{margin:0!important;border-radius:50%}
+.ava-live{display:block;flex:none;touch-action:pan-y;-webkit-tap-highlight-color:transparent}
+.stage .ava-live{position:relative;margin-bottom:6px}
 /* ---- realistic flame sprite ---- */
 .flame{display:inline-block;flex:none;width:var(--fw);height:var(--fh);background-repeat:no-repeat;background-size:calc(var(--fw) * 24) 100%;animation:flame 1.2s steps(24) infinite;pointer-events:none}
 @keyframes flame{from{background-position:0 0}to{background-position:calc(var(--fw) * -24) 0}}
@@ -190,7 +196,7 @@ svg.ic{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;str
 .mk.me .ring{position:absolute;left:50%;bottom:-6px;width:56px;height:20px;margin-left:-28px;border-radius:50%;border:2px solid rgba(255,210,122,.9);animation:mring 2.4s ease-out infinite;pointer-events:none}
 .mk.me .ring.r2{animation-delay:1.2s}
 @keyframes mring{0%{transform:scale(.4);opacity:1}100%{transform:scale(2.6);opacity:0}}
-.mk.ping .flame{animation:flame 1.2s steps(24) infinite,ping .6s var(--sp)}
+.mk.ping .flame{animation:flame 1.2s steps(24) infinite,ping .6s var(--sp)}.mk.ping .ava3d{animation:ava 2.4s steps(24) infinite,ping .6s var(--sp)}
 @keyframes ping{40%{transform:scale(1.35) translateY(-6px)}}
 .fxt{position:absolute;left:50%;top:-12px;transform:translateX(-50%);white-space:nowrap;font-weight:900;font-size:14px;color:var(--goldInk);background:linear-gradient(180deg,#FFEDC2,#FFD27A);padding:8px 14px;border-radius:999px;box-shadow:0 3px 0 var(--goldD),0 10px 20px rgba(255,190,90,.35);animation:fxt 1.4s var(--ez) forwards;pointer-events:none}
 @keyframes fxt{0%{opacity:0;transform:translate(-50%,10px) scale(.6)}20%{opacity:1;transform:translate(-50%,-10px) scale(1)}100%{opacity:0;transform:translate(-50%,-64px)}}
@@ -367,4 +373,4 @@ svg.ic{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;str
 #err{position:fixed;z-index:300;left:var(--u);right:var(--u);bottom:calc(var(--sB) + 16px);padding:12px var(--u);border-radius:20px;background:#E8456F;color:#fff;font-size:12px;display:none}
 .pts-pop{position:fixed;z-index:175;left:50%;top:40%;transform:translate(-50%,-50%);font-size:48px;font-weight:900;font-family:"M PLUS Rounded 1c",sans-serif;color:#FFF3D6;-webkit-text-stroke:2px #E9A73E;text-shadow:0 5px 0 #9A6A1E,0 0 30px rgba(255,210,122,.7);pointer-events:none;animation:ptsp 1.3s var(--sp) forwards}
 @keyframes ptsp{0%{transform:translate(-50%,-50%) scale(.2);opacity:0}30%{transform:translate(-50%,-50%) scale(1.15);opacity:1}70%{transform:translate(-50%,-60%) scale(1)}100%{transform:translate(-50%,-110%);opacity:0}}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}.flame{animation:flame 1.2s steps(24) infinite!important}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}.flame{animation:flame 1.2s steps(24) infinite!important}.ava3d{animation:ava 2.4s steps(24) infinite!important}}

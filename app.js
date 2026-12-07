@@ -6,8 +6,22 @@
   const V = n => { try { navigator.vibrate && navigator.vibrate(n); } catch (e) {} };
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const sleep = ms => new Promise(r => setTimeout(r, ms));
-  const F = (c, s, face = true, o) => window.Flame.el(c, s, face, o);
-  const D = window.TD, PAL = window.Flame.PAL;
+  const AV = window.Avatar;
+  // characters: the 3D avatar (pre-rendered strip) everywhere a face is shown; plain fire otherwise
+  const F = (c, s, face = true, o = {}) => (face && AV) ? AV.el(c, s, o) : window.Flame.el(c, s, face, o);
+  // big hero spots get the live, touchable 3D avatar (one WebGL canvas at a time)
+  const LIVE = new Set();
+  function liveAv(host, c, size, o = {}) {
+    LIVE.forEach(l => { if (!l.cv.isConnected) { l.ctl.stop(); LIVE.delete(l); } });
+    if (!AV) { host.appendChild(F(c, size)); return null; }
+    const cv = document.createElement('canvas'); cv.className = 'ava-live' + (o.cls ? ' ' + o.cls : '');
+    cv.style.width = size + 'px'; cv.style.height = Math.round(size * 1.25) + 'px';
+    host.appendChild(cv);
+    const ctl = AV.mount(cv, { color: c, expr: o.expr || 'nikkori', floor: o.floor ?? 1, spark: o.spark ?? 1, frame: o.frame || 1.75, maxPixels: 200000 });
+    if (!ctl.ok) { cv.remove(); host.appendChild(F(c, size)); return null; }
+    LIVE.add({ cv, ctl }); return ctl;
+  }
+  const D = window.TD, PAL = AV ? AV.PAL : window.Flame.PAL;
 
   // ---------- errors ----------
   const showErr = m => { const e = $('#err'); e.textContent = m; e.style.display = 'block'; clearTimeout(showErr.t); showErr.t = setTimeout(() => e.style.display = 'none', 8000); };
@@ -102,7 +116,7 @@
   (function () { const today = dayKey(jst()), y = dayKey(new Date(jst().getTime() - 864e5)); if (S.lastDay !== today) { S.streak = S.lastDay === y ? S.streak + 1 : 1; S.lastDay = today; save(); } })();
 
   // ---------- ui helpers ----------
-  function toast(text, color) { const t = $('#toast'); t.innerHTML = ''; if (color) { const a = document.createElement('i'); a.className = 'tav'; a.appendChild(F(color, 30)); t.appendChild(a); } const s = document.createElement('span'); s.textContent = text; t.appendChild(s); t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 3200); }
+  function toast(text, color) { const t = $('#toast'); t.innerHTML = ''; if (color) { const a = document.createElement('i'); a.className = 'tav'; a.appendChild(F(color, 38, true, { bust: true })); t.appendChild(a); } const s = document.createElement('span'); s.textContent = text; t.appendChild(s); t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 3200); }
   function addPts(n, pop = true) { S.points += n; save(); if (pop) { const e = document.createElement('div'); e.className = 'pts-pop'; e.textContent = '+' + n; document.body.appendChild(e); setTimeout(() => e.remove(), 1400); } renderMeBits(); }
   const pages = []; // stack
   function openPage(id) { const p = $('#' + id); if (pages[pages.length - 1] === id) return; pages.push(id); p.classList.add('on'); p.style.zIndex = 40 + pages.length; V(8); }
@@ -116,7 +130,7 @@
 
   // ---------- splash ----------
   function splash() {
-    $('#spF').appendChild(F('tomoshibi', 150, true, { delay: 0 }));
+    liveAv($('#spF'), 'tomoshibi', 170, { expr: 'kirakira' });
     $('#spT').innerHTML = [...'ともしび'].map((c, i) => `<span style="animation-delay:${0.7 + i * 0.09}s">${c}</span>`).join('');
   }
 
@@ -132,7 +146,7 @@
     const txt = $('#onbTxt'); txt.classList.add('swap');
     setTimeout(() => { txt.querySelector('h2').innerHTML = s.h; txt.querySelector('p').innerHTML = s.p; txt.classList.remove('swap'); }, 180);
     hero.innerHTML = '<i class="pedestal"></i>';
-    const main = document.createElement('div'); main.className = 'float'; main.appendChild(F(S.color || 'tomoshibi', 150)); hero.appendChild(main);
+    const main = document.createElement('div'); hero.appendChild(main); liveAv(main, S.color || 'tomoshibi', 160, { expr: ['nikkori', 'kirakira', 'wink'][si] });
     const orb = (x, y, html, d) => { const o = document.createElement('div'); o.className = 'orbit'; o.style.cssText = `left:calc(50% + ${x}px);top:calc(50% + ${y}px);animation-delay:${d}s`; const w = document.createElement('div'); w.style.cssText = 'transform:translate(-50%,-50%);animation:mkIn .7s var(--sp) backwards;animation-delay:' + (0.1 + d * 0.3) + 's'; if (typeof html === 'string') w.innerHTML = html; else w.appendChild(html); o.appendChild(w); hero.appendChild(o); return w; };
     if (s.hero === 'people') {
       [[-120, -110, 'aobi', '看病の夜'], [110, -130, 'sakura', 'テスト勉強'], [-130, 70, 'wakaba', '帰り道'], [120, 60, 'tsuki', '眠れない']].forEach(([x, y, c, t], i) => {
@@ -150,7 +164,7 @@
   $('#onbSkip').onclick = goCreate;
 
   // ---------- create avatar ----------
-  let crColor = S.color || 'tomoshibi', crLang = S.lang || 'ja';
+  let crColor = S.color || 'tomoshibi', crLang = S.lang || 'ja', crLive = null;
   function goCreate() {
     show('create');
     const sw = $('#crSw'); sw.innerHTML = '';
@@ -160,7 +174,7 @@
     goCreateUpd();
   }
   function goCreateUpd() {
-    const f = $('#crFlame'); f.innerHTML = ''; const fl = F(crColor, 150); fl.classList.add('float'); f.appendChild(fl);
+    const f = $('#crFlame'); if (crLive && f.contains(crLive.cv)) { crLive.ctl.setColor(crColor); crLive.ctl.react('kirakira'); } else { f.innerHTML = ''; const ctl = liveAv(f, crColor, 168); crLive = ctl ? { ctl, cv: f.querySelector('canvas') } : null; }
     const p = PAL[crColor]; $('#crGlow').style.setProperty('--gc', `rgba(${p.mid.map(x => x * 255 | 0)},.4)`);
     [...$('#crSw').children].forEach((b, i) => b.classList.toggle('on', Object.keys(PAL)[i] === crColor));
   }
@@ -172,7 +186,7 @@
   function openStatus(required) {
     stRequired = !!required; $('#statusScr').classList.add('on');
     $('#stClose').style.visibility = stRequired ? 'hidden' : 'visible';
-    const f = $('#stFlame'); f.innerHTML = ''; f.appendChild(F(S.color, 130));
+    const f = $('#stFlame'); f.innerHTML = ''; liveAv(f, S.color, 136, { expr: 'hatena', floor: 0 });
     const ch = $('#stChips'); ch.innerHTML = ''; D.SUGGEST.forEach(s => { const c = document.createElement('button'); c.className = 'chip'; c.textContent = s; c.onclick = () => { $('#stIn').value = s; upd(); V(8); }; ch.appendChild(c); });
     const inp = $('#stIn'); inp.value = stRequired ? '' : (S.status || '');
     const upd = () => { const v = inp.value.trim(); $('#stCt').textContent = inp.value.length + '/20'; $('#stGo').disabled = !v; $('#stBub').textContent = v; $('#stBub').classList.toggle('on', !!v); [...ch.children].forEach(c => c.classList.toggle('on', c.textContent === v)); };
@@ -255,7 +269,7 @@
     renderMeBits();
   }
   function renderMeBits() {
-    const mb = $('#meBtn'); if (mb && (!mb.dataset.c || mb.dataset.c !== S.color)) { mb.innerHTML = ''; mb.appendChild(F(S.color, 42)); mb.dataset.c = S.color; }
+    const mb = $('#meBtn'); if (mb && (!mb.dataset.c || mb.dataset.c !== S.color)) { mb.innerHTML = ''; mb.appendChild(F(S.color, 58, true, { bust: true })); mb.dataset.c = S.color; }
     const lo = $('#lightOrb'); if (lo && lo.dataset.c !== S.color && homeReady) { lo.innerHTML = ''; lo.appendChild(F(S.color, 60)); lo.dataset.c = S.color; }
     if ($('#me').classList.contains('on')) renderMe();
   }
@@ -280,7 +294,7 @@
   function renderNotif() {
     const l = $('#ntList'); l.innerHTML = '';
     if (!S.notif.length) { l.innerHTML = '<p class="s" style="color:var(--sub);padding:20px 0;text-align:center">まだありません</p>'; return; }
-    S.notif.forEach(n => { const r = document.createElement('div'); r.className = 'nt'; const a = document.createElement('i'); a.className = 'av'; a.appendChild(F(n.c, 34)); r.appendChild(a); const m = Math.max(1, Math.round((Date.now() - n.at) / 60000)); pop(r, l.children.length); r.insertAdjacentHTML('beforeend', `<div><b>「${esc(n.w)}」の灯が見てる</b><small>${m < 60 ? m + '分前' : Math.round(m / 60) + '時間前'}</small></div>`); l.appendChild(r); });
+    S.notif.forEach(n => { const r = document.createElement('div'); r.className = 'nt'; const a = document.createElement('i'); a.className = 'av'; a.appendChild(F(n.c, 48, true, { bust: true })); r.appendChild(a); const m = Math.max(1, Math.round((Date.now() - n.at) / 60000)); pop(r, l.children.length); r.insertAdjacentHTML('beforeend', `<div><b>「${esc(n.w)}」の灯が見てる</b><small>${m < 60 ? m + '分前' : Math.round(m / 60) + '時間前'}</small></div>`); l.appendChild(r); });
   }
 
   // ---------- world ----------
@@ -374,7 +388,7 @@
   function msgEl(m) {
     const mine = !!m.mine, foreign = m.l !== 'ja' && m.ja;
     const w = document.createElement('div'); w.className = 'msg' + (mine ? ' mine' : '');
-    if (!mine) { const a = document.createElement('i'); a.className = 'av'; a.appendChild(F(m.c, 30)); w.appendChild(a); }
+    if (!mine) { const a = document.createElement('i'); a.className = 'av'; a.appendChild(F(m.c, 36, true, { bust: true })); w.appendChild(a); }
     const col = document.createElement('div'); col.style.minWidth = '0';
     if (!mine) col.insertAdjacentHTML('beforeend', `<div class="who">${esc(m.u)}</div>`);
     if (m.stamp) { const sk = document.createElement('div'); sk.className = 'stk'; sk.appendChild(stampEl(m.stamp, 96)); col.appendChild(sk); w.appendChild(col); return w; }
@@ -423,7 +437,7 @@
   function startCall() {
     if (!room) return; call.on = true; const g = $('#callGrid'); g.innerHTML = '';
     const ppl = [{ u: 'あなた', c: S.color, me: 1 }, ...uniq(room.msgs.concat(room.bots).map(m => ({ u: m.u, c: m.c }))).slice(0, 4)];
-    ppl.forEach((p, i) => { const d = document.createElement('div'); d.className = 'cp' + (p.me ? ' me' : ''); const cc = document.createElement('i'); cc.className = 'cc'; cc.appendChild(F(p.c, 40)); if (p.me) cc.insertAdjacentHTML('beforeend', `<i class="mute">${ic('micoff')}</i>`); d.appendChild(cc); d.insertAdjacentHTML('beforeend', `<span>${esc(p.u)}</span>`); g.appendChild(pop(d, i)); });
+    ppl.forEach((p, i) => { const d = document.createElement('div'); d.className = 'cp' + (p.me ? ' me' : ''); const cc = document.createElement('i'); cc.className = 'cc'; cc.appendChild(F(p.c, 56, true, { bust: true })); if (p.me) cc.insertAdjacentHTML('beforeend', `<i class="mute">${ic('micoff')}</i>`); d.appendChild(cc); d.insertAdjacentHTML('beforeend', `<span>${esc(p.u)}</span>`); g.appendChild(pop(d, i)); });
     $('#callSub').textContent = `${ppl.length}人 ・ デモ`; $('#call').classList.add('on'); $('#callBtn').classList.remove('gold'); setMicUI(); V([20, 40]);
     clearInterval(call.tk); call.tk = setInterval(() => { const ps = [...g.querySelectorAll('.cp:not(.me)')]; ps.forEach(p => p.classList.remove('tk')); const a = ps[Math.floor(Math.random() * ps.length)]; if (a && Math.random() < 0.75) a.classList.add('tk'); }, 1400);
     toast('通話に入りました（デモ）', S.color);
@@ -446,7 +460,7 @@
   function botSay() {
     if (!room) return; const r0 = room, box = $('#msgs');
     const ty = document.createElement('div'); ty.className = 'msg'; ty.innerHTML = '<i class="av"></i><div class="bb typing"><i></i><i></i><i></i></div>';
-    const b = room.bots[Math.floor(Math.random() * room.bots.length)]; ty.firstChild.appendChild(F(b.c, 30));
+    const b = room.bots[Math.floor(Math.random() * room.bots.length)]; ty.firstChild.appendChild(F(b.c, 36, true, { bust: true }));
     box.appendChild(ty); box.scrollTop = box.scrollHeight;
     setTimeout(() => { ty.remove(); if (room !== r0) return; const m = Object.assign({}, b, { at: Date.now() }, Math.random() < 0.22 ? { stamp: STAMPS[1 + Math.floor(Math.random() * 7)][0] } : {}); box.appendChild(msgEl(m)); box.scrollTop = box.scrollHeight; }, 1200 + Math.random() * 900);
   }
@@ -527,7 +541,7 @@
     $('#idcard').innerHTML = `<div class="top"><span>TOMOSHIBI ID</span><span class="chip-l">${ic('globe')}${(D.LANGS.find(l => l.id === S.lang) || {}).name || ''}</span></div>
       <div class="mid"><i class="ava" id="idAva"></i><div style="min-width:0"><h3>${esc(S.name || 'あなた')}</h3><div class="num">${S.id}</div><div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap"><span class="chip-l">${ic('pin')}約400mにぼかし中</span></div></div></div>
       <div class="stats"><div><b>${S.streak}</b><small>連続日数</small></div><div><b>${S.points.toLocaleString()}</b><small>ポイント</small></div><div><b>${S.lit}</b><small>灯した回数</small></div></div>`;
-    $('#idAva').appendChild(F(S.color, 62));
+    $('#idAva').appendChild(F(S.color, 88, true, { bust: true }));
     const sw = $('#meSw'); sw.innerHTML = '';
     Object.entries(PAL).forEach(([k, q]) => { const b = document.createElement('button'); b.className = 'sw' + (k === S.color ? ' on' : ''); b.style.setProperty('--c', `radial-gradient(circle at 35% 30%, rgb(${q.core.map(x => x * 255 | 0)}), rgb(${q.mid.map(x => x * 255 | 0)}) 55%, rgb(${q.edge.map(x => x * 255 | 0)}))`); b.innerHTML = `<i></i>${q.name}`;
       b.onclick = () => { if (S.color === k) return; S.color = k; save(); V(12); renderMe(); renderMeBits(); placeMarkers(); updateMe(); toast(`灯の色を「${q.name}」にしました`, k); }; sw.appendChild(b); });

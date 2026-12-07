@@ -471,7 +471,11 @@ float tw=0.5+0.5*sin(uTime*(2.5+aC.a*3.0)+aC.a*50.0);vC=vec4(aC.rgb,tw);gl_Posit
       if (s.orbit) { const { R, tilt, sp, ph } = s.orbit, a = t * sp + ph; const v = [Math.cos(a) * R, 0, Math.sin(a) * R]; const m = M4.compose([0, 29, 0], [1, 1, 1], [tilt[0], t * (sp / 3), tilt[2]]); const w = M4.xf(m, v); s.o.p = [w[0], w[1], w[2]]; }
     }
     if (me) me.p[1] = 9 + Math.sin(t * 1.1) * 0.6;
-    { const a = t * 0.06; whale.k = 1.55 * (1 + Math.sin(t * 0.9) * 0.03); whale.p = [Math.cos(a) * 9, 60 + Math.sin(t * 0.6) * 2.6, Math.sin(a) * 9]; whale.r = [Math.sin(t * 0.6) * 0.05, -(a + Math.PI / 2), Math.cos(t * 0.6) * 0.07];
+    { // 真ん中の上空をくるくる回って泳ぎ続ける：進む向きに頭を向け、曲がる内側へ少し傾き、上下に波打つ
+      const path = u => { const a = u * 0.11, R = 27 + Math.sin(u * 0.23) * 4; return [Math.cos(a) * R, 60 + Math.sin(u * 0.42) * 4.5, Math.sin(a) * R]; };
+      const p0 = path(t), p1 = path(t + 0.4), dx = p1[0] - p0[0], dy = p1[1] - p0[1], dz = p1[2] - p0[2], hz = Math.hypot(dx, dz) || 1e-4;
+      const wig = Math.sin(t * 1.25) * 0.06;
+      whale.k = 1.55 * (1 + Math.sin(t * 0.9) * 0.03); whale.p = p0; whale.r = [0.2 + Math.sin(t * 0.5) * 0.04, Math.atan2(-dz, dx) + wig, Math.atan2(dy, hz) * 0.8];
       whale.M = M4.compose(whale.p, [whale.k, whale.k, whale.k], whale.r); const fl = Math.sin(t * 1.25) * 0.32;
       for (const o of objs) if (o.fluke) o.r = [fl * 0.35, o.r[1], fl]; else if (o.fin) o.r = [Math.sin(t * 0.9) * 0.12 * Math.sign(o.p[2]), o.r[1], o.r[2]]; }
     curT = t;

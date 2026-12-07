@@ -1,134 +1,475 @@
+/* ともしび — app */
+(function () {
+  'use strict';
+  const MAPBOX_TOKEN = 'pk.eyJ1IjoiZGFpY2hpLXAxMDAzIiwiYSI6ImNteGJrOXhxYTBxdWgzMG9mYm4yZnNrMmIifQ.LmEH22sG7UPdyW-Iir4eQQ';
+  const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+  const V = n => { try { navigator.vibrate && navigator.vibrate(n); } catch (e) {} };
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const F = (c, s, face = true, o) => window.Flame.el(c, s, face, o);
+  const D = window.TD, PAL = window.Flame.PAL;
 
-const showErr=m=>{const e=document.getElementById('err');e.style.display='block';e.textContent=m;setTimeout(()=>e.style.display='none',9000)};
-addEventListener('error',e=>showErr('エラー: '+e.message));addEventListener('unhandledrejection',e=>showErr('エラー: '+(e.reason&&e.reason.message||e.reason)));
-if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
-if(typeof mapboxgl==='undefined')showErr('地図を読み込めません。通信を確認して、開き直してください');
-else mapboxgl.accessToken='pk.eyJ1IjoiZGFpY2hpLXAxMDAzIiwiYSI6ImNteGJrOXhxYTBxdWgzMG9mYm4yZnNrMmIifQ.LmEH22sG7UPdyW-Iir4eQQ';
-const $=id=>document.getElementById(id),STEP=.004,COL=['#6E5BD6','#3B4CA8','#FFD27A','#E8F0FF'],V=n=>navigator.vibrate&&navigator.vibrate(n),sleep=t=>new Promise(r=>setTimeout(r,t));
-const face=m=>m==='h'?'<path d="M27 66q4-6 8 0M45 66q4-6 8 0" stroke="#3A2800" stroke-width="3" stroke-linecap="round" fill="none"/><path d="M32 72q8 10 16 0Z" fill="#3A2800"/>':m==='s'?'<path d="M27 67h8M45 67h8" stroke="#3A2800" stroke-width="3" stroke-linecap="round"/><circle cx="40" cy="76" r="2.5" fill="#3A2800"/>':m==='o'?'<circle cx="31" cy="66" r="5" fill="#fff"/><circle cx="31" cy="66" r="2.6" fill="#3A2800"/><circle cx="49" cy="66" r="5" fill="#fff"/><circle cx="49" cy="66" r="2.6" fill="#3A2800"/><ellipse cx="40" cy="77" rx="3" ry="4" fill="#3A2800"/>':'<g class="eyes"><circle cx="31" cy="66" r="3.4" fill="#3A2800"/><circle cx="49" cy="66" r="3.4" fill="#3A2800"/></g><path d="M34 74q6 6 12 0" stroke="#3A2800" stroke-width="3" stroke-linecap="round" fill="none"/>';
-const flame=(w,g=1,m='n')=>`<svg width="${w}" height="${w*1.25}" viewBox="0 0 80 100" style="overflow:visible"><defs><radialGradient id="gl" cx="50%" cy="60%" r="50%"><stop offset="0" stop-color="#FFD27A" stop-opacity=".6"/><stop offset="1" stop-color="#FFD27A" stop-opacity="0"/></radialGradient></defs>${g?'<circle class="glow" cx="40" cy="60" r="52" fill="url(#gl)"/>':''}<path d="M40 6C48 26 68 38 68 62a28 28 0 0 1-56 0C12 44 26 38 40 6Z" fill="#FFD27A"/><path d="M40 40C45 52 54 56 54 68a14 14 0 0 1-28 0c0-10 8-14 14-28Z" fill="#FFE9A0"/>${face(m)}<ellipse cx="25" cy="73" rx="4" ry="2.5" fill="#FFB347" opacity=".6"/><ellipse cx="55" cy="73" rx="4" ry="2.5" fill="#FFB347" opacity=".6"/></svg>`;
-$('mascot').innerHTML=flame(120);$('ico').innerHTML=flame(14,0);
-for(let i=0;i<46;i++){const s=document.createElement('i');s.className='star';const z=Math.random()*2.5+1;s.style.cssText=`left:${Math.random()*100}%;top:${Math.random()*100}%;width:${z}px;height:${z}px;animation-delay:${Math.random()*3}s;opacity:${Math.random()*.7+.2}`;$(i%2?'onb':'intro').prepend(s)}
-const st=$('st');st.oninput=()=>{const v=st.value.trim();$('ct').textContent=st.value.length+'/20';$('go').disabled=!v;$('fd').classList.toggle('on',!!st.value);$('pv').textContent=v;$('pv').classList.toggle('on',!!v)};
-const snap=v=>Math.round(v/STEP)*STEP;let myText='',me=[139.7,35.68],paint={},color=COL[0],left=3,pts=240,map,hearted=0;
-setInterval(()=>$('clk').textContent=new Date().toLocaleTimeString('ja-JP',{timeZone:'Asia/Tokyo',hour12:false}),1000);
-const locate=()=>new Promise(r=>{if(!navigator.geolocation)return r();navigator.geolocation.getCurrentPosition(p=>{me=[snap(p.coords.longitude),snap(p.coords.latitude)];r()},()=>r(),{timeout:2500,maximumAge:60000})});
-function cells(){const f=[];for(let i=-7;i<=7;i++)for(let j=-9;j<=9;j++){const x=me[0]+i*STEP*1.2,y=me[1]+j*STEP,id=i+'_'+j,c=paint[id];f.push({type:'Feature',properties:{id,color:c||(foot[id]?'#FFD27A':'#fff'),op:c?.4:(foot[id]?.1+.07*Math.min(foot[id],4):.015),p:c?1:0},geometry:{type:'Polygon',coordinates:[[[x,y],[x+STEP*1.2,y],[x+STEP*1.2,y+STEP],[x,y+STEP],[x,y]]]}})}return{type:'FeatureCollection',features:f}}
-function fx(el,t){const s=document.createElement('span');s.className='fx';s.textContent=t;el.appendChild(s);setTimeout(()=>s.remove(),1300)}
-function addPts(n){const a=pts;pts+=n;const t0=performance.now();const step=t=>{const k=Math.min(1,(t-t0)/600);$('pt').textContent=Math.round(a+(pts-a)*k);k<1&&requestAnimationFrame(step)};requestAnimationFrame(step);const c=$('pt').parentNode;c.classList.remove('bump');void c.offsetWidth;c.classList.add('bump')}
-const mk=(t,me,d)=>{const e=document.createElement('div');e.className='mk';e.innerHTML=`<div class="bb ${me?'me':''}" style="animation-delay:${d||0}s">${t}</div><div class="fw" style="--d:${d||0}s;--b:-${((Date.now()/1000)%6).toFixed(2)}s">${me?'<i class="ring"></i><i class="ring r2"></i>':''}${flame(me?54:34,me,me?(jh()<5?'s':'n'):'n')}</div>`;if(me)e.onclick=()=>selfTap(e);else e.onclick=()=>{V([20,30,20]);fx(e,'見てるよ');addPts(5)};return e};
-let demos=[];function place(){demos.forEach(m=>m.remove());demos=[[.012,.006,'看病の夜'],[-.014,.004,'朝ラン 5km'],[.006,-.012,'テスト勉強'],[-.008,-.01,'帰り道']].map(([dx,dy,t],i)=>new mapboxgl.Marker({element:mk(t,0,i*.4+1.2),anchor:'bottom'}).setLngLat([me[0]+dx,me[1]+dy]).addTo(map))}
-function ripple(lng,lat,c){const e=document.createElement('div');e.className='rp';e.style.setProperty('--c',c);const m=new mapboxgl.Marker({element:e}).setLngLat([lng,lat]).addTo(map);setTimeout(()=>m.remove(),950)}
-function initMap(){if(typeof mapboxgl==='undefined'){$('top').classList.remove('hide');$('nav').classList.remove('hide');$('lyr').classList.remove('hide');$('scb').classList.remove('hide');$('cl').classList.remove('hide');return}map=new mapboxgl.Map({container:'map',style:'mapbox://styles/mapbox/dark-v11',center:[137.5,37.2],zoom:4.2,pitch:0,attributionControl:false,projection:'globe'});
-map.addControl(new mapboxgl.AttributionControl({compact:true}),'top-left');
-map.on('style.load',()=>{map.setFog({color:'#0A1228','high-color':'#1b2552','horizon-blend':.08,'space-color':'#04060e','star-intensity':.7});theme()});setInterval(()=>map&&map.isStyleLoaded()&&theme(),600000);
-map.on('load',async()=>{map.addSource('c',{type:'geojson',data:cells()});
-map.addLayer({id:'b3d',type:'fill-extrusion',source:'composite','source-layer':'building',filter:['==','extrude','true'],minzoom:14,paint:{'fill-extrusion-color':'#1d2850','fill-extrusion-height':['get','height'],'fill-extrusion-base':['get','min_height'],'fill-extrusion-opacity':.8}});
-map.addLayer({id:'fill',type:'fill',source:'c',paint:{'fill-color':['get','color'],'fill-opacity':['get','op']}});
-map.addLayer({id:'glow',type:'line',source:'c',filter:['==',['get','p'],1],paint:{'line-color':['get','color'],'line-width':4,'line-blur':4,'line-opacity':.7}});
-map.addLayer({id:'ln',type:'line',source:'c',paint:{'line-color':'#FFD27A','line-opacity':.28}});
-map.on('click','fill',e=>{if(tab!==1)return;if(stSel>=0){putStamp(e.lngLat);return}if(left<=0){V(80);fx($('s1'),'今日はおしまい');return}const id=e.features[0].properties.id;if(paint[id]===color)return;paint[id]=color;left--;$('left').textContent=left;map.getSource('c').setData(cells());ripple(e.lngLat.lng,e.lngLat.lat,color);V(25);addPts(10)});
-await sleep(500);new mapboxgl.Marker({element:mk(myText,1),anchor:'bottom'}).setLngLat(me).addTo(map);place();
-map.flyTo({center:me,zoom:14.8,pitch:58,bearing:-20,duration:6000,essential:true,curve:1.6});$('top').classList.remove('hide');$('nav').classList.remove('hide');$('lyr').classList.remove('hide');$('scb').classList.remove('hide');$('cl').classList.remove('hide')})}
-$('go').onclick=async()=>{myText=$('st').value.trim();V(40);news();$('flash').classList.add('on');$('go').disabled=true;await Promise.all([locate(),sleep(1000)]);$('onb').classList.add('out');initMap();setTimeout(()=>$('onb').remove(),900)};
-COL.forEach((c,i)=>{const d=document.createElement('i');d.style.background=c;d.className=i?'':'on';d.onclick=()=>{color=c;V(8);[...$('sw').children].forEach(x=>x.classList.remove('on'));d.classList.add('on')};$('sw').appendChild(d)});
-const RK=[['北区三丁目',.86,'#E8F0FF'],['緑ヶ丘',.64,'#8E7CFF'],['あなたの区画',.48,'#FFD27A']];
-$('rk').innerHTML=RK.map(([n,w,c],i)=>`<div class="row"><span>${i+1}位 ${n}</span><span style="color:var(--sub)">+${Math.round(w*25)} km</span></div><div class="bar"><b style="width:0;background:${c}"></b></div>`).join('');
-let tab=0;[...$('nav').querySelectorAll('button')].forEach((b,i)=>b.onclick=()=>{tab=i;V(10);$('nav').style.setProperty('--i',i);$('ind').style.setProperty('--i',i);
-[...$('nav').querySelectorAll('button')].forEach((x,j)=>x.classList.toggle('on',i===j));['s1','s2','s3','s4'].forEach((s,j)=>$(s).classList.toggle('on',i===j+1));
-if(i===2)setTimeout(()=>$('rk').querySelectorAll('b').forEach((x,k)=>x.style.width=RK[k][1]*100+'%'),120);else $('rk').querySelectorAll('b').forEach(x=>x.style.width=0)});
+  // ---------- errors ----------
+  const showErr = m => { const e = $('#err'); e.textContent = m; e.style.display = 'block'; clearTimeout(showErr.t); showErr.t = setTimeout(() => e.style.display = 'none', 8000); };
+  addEventListener('error', e => showErr('エラー: ' + e.message));
+  addEventListener('unhandledrejection', e => showErr('エラー: ' + (e.reason && e.reason.message || e.reason)));
 
-$('join').onclick=()=>{V([30,40,30]);addPts(20);const cs=[...COL,'#fff'];for(let i=0;i<28;i++){const c=document.createElement('i');c.className='cf';const a=Math.random()*Math.PI-Math.PI;c.style.cssText=`background:${cs[i%5]};--x:${Math.cos(a)*(90+Math.random()*150)}px;--y:${Math.sin(a)*(120+Math.random()*190)}px;--r:${Math.random()*720}deg;margin-left:${Math.random()*40-20}px`;document.body.appendChild(c);setTimeout(()=>c.remove(),1500)}};
+  // ---------- icons ----------
+  const IC = {
+    bell: '<path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>', play: '<path d="M8 5.5v13l11-6.5z" fill="currentColor"/>',
+    target: '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>',
+    map: '<path d="M3 6.5l6-2.5 6 2.5 6-2.5v13.5l-6 2.5-6-2.5-6 2.5z"/><path d="M9 4v13.5M15 6.5V20"/>', home: '<path d="M4 11l8-7 8 7v9H4z"/><path d="M10 20v-5h4v5"/>',
+    back: '<path d="M15 5l-7 7 7 7"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>', globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/>',
+    search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>', translate: '<path d="M3.5 5.5h9M8 3.5v2M5.5 5.5c.6 3 2.6 5.8 6 7.3M10.5 5.5c-.8 3.4-3.3 6.3-7 8"/><path d="M13 21l4-9 4 9M14.4 18h5.2"/>',
+    send: '<path d="M4 12l16-8-6 16-3-7z" fill="currentColor"/>', link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+    info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>', heart: '<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/>',
+    reset: '<path d="M4 12a8 8 0 1 0 3-6.2"/><path d="M4 4v5h5"/>', shield: '<path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/>',
+    lock: '<rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>', pin: '<path d="M12 21s-6-6-6-11a6 6 0 0 1 12 0c0 5-6 11-6 11z"/><circle cx="12" cy="10" r="2.2"/>',
+    device: '<rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 18h2"/>', cloud: '<path d="M7 18h10a4 4 0 0 0 .5-8A6 6 0 0 0 6 9.5 4.3 4.3 0 0 0 7 18z"/>',
+    check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', moon: '<path d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z"/>', book: '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/>',
+    run: '<circle cx="14.5" cy="4.5" r="2"/><path d="M7 21l3.5-6 3 2.5V21M5 12l3.5-4h5l2 3.5 3 1M10.5 15l-1-4"/>', ball: '<circle cx="12" cy="12" r="9"/><path d="M5.5 6.5c3 2 3 9 0 11M18.5 6.5c-3 2-3 9 0 11"/>',
+    star: '<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/>', tv: '<rect x="3" y="6" width="18" height="13" rx="3"/><path d="M8 3l4 3 4-3"/>',
+    cup: '<path d="M5 8h11v6a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5z"/><path d="M16 10h1.5a2.5 2.5 0 0 1 0 5H16M8 3v2M11 3v2"/>', sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+    users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/>', chev: '<path d="M9 5l7 7-7 7"/>',
+    soccer: '<circle cx="12" cy="12" r="9"/><path d="M12 8.2l3.4 2.5-1.3 4h-4.2l-1.3-4z" fill="currentColor"/><path d="M12 3v5.2M15.4 10.7l5-1.6M14.1 14.7l3 4.2M9.9 14.7l-3 4.2M8.6 10.7l-5-1.6"/>',
+    basket: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3v18M5.6 5.6c3 2.6 3 10.2 0 12.8M18.4 5.6c-3 2.6-3 10.2 0 12.8"/>',
+    glove: '<path d="M13 2.5L4.5 14H11l-1 7.5L18.5 10H12z"/>',
+    spark: '<path d="M12 3v5M12 16v5M3 12h5M16 12h5M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  };
+  const ic = n => `<svg class="ic" viewBox="0 0 24 24">${IC[n] || ''}</svg>`;
+  const ORB = {
+    globe: '<svg viewBox="0 0 48 48"><defs><linearGradient id="og1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8DD3FF"/><stop offset=".55" stop-color="#4D7CFF"/><stop offset="1" stop-color="#5B3BE8"/></linearGradient></defs><circle cx="24" cy="24" r="18" fill="url(#og1)"/><path d="M8.5 21c5 2.5 9-1.5 13 1.5s2 9 8 9 8-3.5 10-6.5M13.5 9.5c2 3.5-.5 6.5 3.5 8.5s8-1 10.5-6" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" opacity=".92"/><ellipse cx="17" cy="14" rx="6.5" ry="3.6" fill="#fff" opacity=".38"/><circle cx="37" cy="10" r="3" fill="#FFD43B"/></svg>',
+    chat: '<svg viewBox="0 0 48 48"><defs><linearGradient id="og2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FF9BD2"/><stop offset="1" stop-color="#7C5CFF"/></linearGradient><linearGradient id="og3" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFD25E"/><stop offset="1" stop-color="#FF7A1A"/></linearGradient></defs><path d="M6 13a7 7 0 0 1 7-7h14a7 7 0 0 1 7 7v7a7 7 0 0 1-7 7h-9l-7 6v-6.4A7 7 0 0 1 6 20z" fill="url(#og2)"/><path d="M21 26a6 6 0 0 1 6-6h9a6 6 0 0 1 6 6v5a6 6 0 0 1-3 5.2V42l-6-5h-6a6 6 0 0 1-6-6z" fill="url(#og3)"/><circle cx="14" cy="16.5" r="2" fill="#fff"/><circle cx="20" cy="16.5" r="2" fill="#fff"/><circle cx="26" cy="16.5" r="2" fill="#fff"/><ellipse cx="14" cy="10" rx="5" ry="2.2" fill="#fff" opacity=".35"/></svg>',
+  };
+  function hydrate(root = document) { root.querySelectorAll('[data-ic]').forEach(e => { e.outerHTML = ic(e.dataset.ic); }); root.querySelectorAll('[data-orb]').forEach(e => { e.innerHTML = ORB[e.dataset.orb]; e.removeAttribute('data-orb'); }); }
 
-const PAL=h=>h<4||h>=21?['#0E1530','#141c44','#1a1438','#3a3f78']:h<7?['#2a1a3a','#3a2a6e','#2a2150','#8a6aa8']:h<16?['#2a3a78','#33468f','#2e2f6e','#7c8ad0']:['#2e2250','#5a3d8f','#2a2a5a','#b08acf'];
-function theme(){const h=(+new Date().toLocaleString('en-GB',{timeZone:'Asia/Tokyo',hour:'2-digit',hour12:false}))%24,[l,w,p,r]=PAL(h);
-map.getStyle().layers.forEach(y=>{try{const i=y.id;if(y.type==='background')map.setPaintProperty(i,'background-color',l);
-else if(y.type==='fill'&&/water/.test(i))map.setPaintProperty(i,'fill-color',w);
-else if(y.type==='fill'&&/park|landuse|wood|grass|national/.test(i))map.setPaintProperty(i,'fill-color',p);
-else if(y.type==='line'&&/^(road|bridge|tunnel)/.test(i)&&!/case|oneway|link/.test(i))map.setPaintProperty(i,'line-color',r);
-else if(y.type==='symbol'&&y.layout&&y.layout['text-field'])map.setLayoutProperty(i,'text-field',['coalesce',['get','name_ja'],['get','name']])}catch(e){}})}
-const SL=[['夜は、ひとりじゃない','眠れない夜も、夜勤の帰り道も。同じ時間を過ごす誰かの光が、街に灯ってるよ。'],['光で、気配を感じる','いま何してるかを一言だけ。チャットもプロフィールもなし。光をタップして「見てるよ」を届けよう。'],['街を、みんなで染めよう','区画を色で染めて、ランニングで街どうし競って、ニュースや動画もそっと共有。']];let si=0;
-function slide(){$('it').textContent=SL[si][0];$('ib').textContent=SL[si][1];$('ig').textContent=si<2?'つぎへ':'はじめる';[...$('dots').children].forEach((d,k)=>d.classList.toggle('on',k===si));const b=$('ibox');b.classList.remove('in');void b.offsetWidth;b.classList.add('in')}
-$('dots').innerHTML='<i></i><i></i><i></i>';$('imas').innerHTML=flame(150);$('ig').onclick=()=>{V(15);if(si<2){si++;slide()}else{$('intro').classList.add('out');setTimeout(()=>$('intro').remove(),800)}};slide();
-const pc=$('pc'),px=pc.getContext('2d'),PS=[];const rs=()=>{pc.width=innerWidth;pc.height=innerHeight};rs();addEventListener('resize',rs);
-for(let i=0;i<46;i++)PS.push({x:Math.random()*innerWidth,y:Math.random()*innerHeight,r:Math.random()*1.8+.6,v:Math.random()*.4+.15,c:i%3?'255,201,60':'127,214,255',p:Math.random()*6});
-(function lp(t){px.clearRect(0,0,pc.width,pc.height);PS.forEach(o=>{o.y-=o.v;o.x+=Math.sin(t/1800+o.p)*.25;if(o.y<-5){o.y=pc.height+5;o.x=Math.random()*pc.width}px.fillStyle=`rgba(${o.c},${.35+.35*Math.sin(t/700+o.p)})`;px.beginPath();px.arc(o.x,o.y,o.r,0,7);px.fill()});requestAnimationFrame(lp)})(0);
-const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const NEWS0=[['明け方にかけて関東で冷え込み、霜に注意','https://www.jma.go.jp/'],['全国の天気と防災情報はこちら','https://www.jma.go.jp/']];
-async function news(){let it=NEWS0;try{const r=await fetch('https://api.rss2json.com/v1/api.json?rss_url='+encodeURIComponent('https://www3.nhk.or.jp/rss/news/cat0.xml'));const j=await r.json();if(j.items&&j.items.length)it=j.items.slice(0,4).map(x=>[x.title,x.link])}catch(e){}
-$('nl').innerHTML=it.map(([t,l],i)=>`<div class="nw"><a href="${esc(l)}" target="_blank" rel="noopener" style="color:var(--text);text-decoration:none;font-size:14px;line-height:1.5;display:block">${esc(t)}</a><button class="heart"><svg viewBox="0 0 24 24"><path d="M12 21s-8-5.200-8-11a4.600 4.600 0 0 1 8-3 4.600 4.600 0 0 1 8 3c0 5.800-8 11-8 11Z"/></svg><span>${20+i*7}</span></button></div>`).join('');
-$('nl').querySelectorAll('.heart').forEach(b=>b.onclick=()=>{b.classList.toggle('on');const s=b.querySelector('span');s.textContent=+s.textContent+(b.classList.contains('on')?1:-1);V(20)})}
-let vm;$('vp').onclick=()=>{const m=$('vu').value.match(/(?:v=|youtu\.be\/|shorts\/|embed\/)([\w-]{11})/);if(!m)return showErr('YouTubeのURLを入れてね');if(!map)return;vm&&vm.remove();const e=document.createElement('div');e.className='vd';
-e.innerHTML=`<iframe width="100%" height="132" src="https://www.youtube-nocookie.com/embed/${m[1]}?autoplay=1&playsinline=1" allow="autoplay;encrypted-media;picture-in-picture" allowfullscreen style="border:0;display:block"></iframe><button class="x">×</button>`;
-e.querySelector('.x').onclick=()=>{vm.remove();vm=null};vm=new mapboxgl.Marker({element:e,anchor:'bottom',offset:[0,-118]}).setLngLat(me).addTo(map);map.easeTo({pitch:40,duration:900});V(30)};
+  // ---------- state ----------
+  const KEY = 'tomoshibi.v2';
+  const genId = () => 'TMS-' + Array.from({ length: 2 }, () => String(Math.floor(1000 + Math.random() * 9000))).join('-');
+  const defaults = () => ({ onboarded: false, name: '', id: genId(), color: 'tomoshibi', lang: 'ja', status: '', statusAt: 0, points: 0, streak: 0, lastDay: '', lit: 0, joined: ['yofukashi', 'world'], msgs: {}, theme: 'auto', notif: [], created: Date.now(), tr: true, seen: {} });
+  let S; try { S = Object.assign(defaults(), JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { S = defaults(); }
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 
-const jh=()=>(+new Date().toLocaleString('en-GB',{timeZone:'Asia/Tokyo',hour:'2-digit',hour12:false}))%24,foot={'0_0':1};
-let taps=[];function selfTap(e){const n=Date.now();taps=taps.filter(x=>n-x<900);taps.push(n);if(taps.length>=3){taps=[];V([60,80,60]);$('sos').classList.add('on')}else{V(15);foot['0_0']++;fx(e,'ここにいるよ');map&&map.getSource('c')&&map.getSource('c').setData(cells())}}
-$('sx').onclick=()=>$('sos').classList.remove('on');
-function ritual(){const d=$('dawn');d.classList.remove('on');void d.offsetWidth;d.classList.add('on');document.body.classList.add('dawnm');setTimeout(()=>document.body.classList.remove('dawnm'),2800);V([30,50,80])}
-$('ck').onclick=ritual;
-setInterval(()=>{const d=new Date(new Date().toLocaleString('en-US',{timeZone:'Asia/Tokyo'}));if(d.getHours()===5&&!d.getMinutes()&&!d.getSeconds())ritual();document.body.classList.toggle('deep',d.getHours()<5)},1000);
-function dust(){const cs=['#FFD27A','#E8F0FF','#fff'];for(let i=0;i<40;i++){const c=document.createElement('i');c.className='cf';const a=Math.random()*6.28,r=60+Math.random()*180;c.style.cssText=`left:50%;bottom:50%;width:6px;height:6px;border-radius:50%;background:${cs[i%3]};--x:${Math.cos(a)*r}px;--y:${Math.sin(a)*r}px;--r:0deg`;document.body.appendChild(c);setTimeout(()=>c.remove(),1500)}}
-const oz=$('oz'),oc=oz.getContext('2d'),FP=new Path2D('M40 6C48 26 68 38 68 62a28 28 0 0 1-56 0C12 44 26 38 40 6Z');
-let ozOn=0,lock=0,warp=0,arr=1,SX=0,SZ=0,A=0,JX=0,JY=0;const ozr=()=>{oz.width=innerWidth;oz.height=innerHeight};ozr();addEventListener('resize',ozr);
-const NM=['看病の夜','朝ラン','帰り道','テスト勉強','夜勤明け','眠れない'],AV=[...Array(22)].map((_,i)=>{const r=300+Math.random()*1800,th=Math.random()*6.28;return{x:Math.cos(th)*r,z:Math.sin(th)*r,a:Math.random()*6.28,t:NM[i%6]}});
-const hs=(i,j)=>{const s=Math.sin(i*127.1+j*311.7)*43758.5453;return s-Math.floor(s)};
-const jsE=$('js'),kn=jsE.firstElementChild;
-const jm=e=>{const r=jsE.getBoundingClientRect(),q=e.touches?e.touches[0]:e,dx=q.clientX-(r.left+r.width/2),dy=q.clientY-(r.top+r.height/2),d=Math.min(1,Math.hypot(dx,dy)/45),an=Math.atan2(dy,dx);JX=Math.cos(an)*d;JY=Math.sin(an)*d;kn.style.transform=`translate(${JX*40}px,${JY*40}px)`;e.preventDefault()},je=()=>{JX=JY=0;kn.style.transform=''};
-['touchstart','touchmove'].forEach(n=>jsE.addEventListener(n,jm,{passive:false}));jsE.addEventListener('touchend',je);jsE.addEventListener('touchcancel',je);
-function enterOZ(){if(lock||!map)return;lock=1;V([20,40,60]);dust();$('lyr').textContent='飛んでいます…';
-map.flyTo({center:[137.5,35.5],zoom:1.5,pitch:0,bearing:0,duration:2000,essential:true});
-setTimeout(()=>map.flyTo({zoom:.3,duration:1600,essential:true}),1900);
-setTimeout(()=>{ozOn=1;oz.classList.add('on');$('map').classList.add('fade');$('js').classList.add('on');warp=1;arr=0;SX=SZ=A=0;V([40,60,40])},2900);
-setTimeout(()=>{lock=0;$('lyr').textContent='光の層'},6000)}
-function exitOZ(){if(lock)return;lock=1;ozOn=0;V([30,40]);dust();oz.classList.remove('on');$('js').classList.remove('on');$('map').classList.remove('fade');$('lyr').textContent='戻っています…';
-map.flyTo({center:me,zoom:14.8,pitch:58,bearing:-20,duration:4500,essential:true});setTimeout(()=>{lock=0;$('lyr').textContent='現実の層'},4600)}
-$('lyr').onclick=()=>ozOn?exitOZ():enterOZ();
-function df(x,y,k,me){oc.save();oc.translate(x,y);oc.scale(k,k);oc.translate(-40,-92);if(me){const r=oc.createRadialGradient(40,62,0,40,62,80);r.addColorStop(0,'rgba(255,210,122,.75)');r.addColorStop(1,'rgba(255,210,122,0)');oc.fillStyle=r;oc.fillRect(-50,-30,180,180)}oc.fillStyle=me?'#FFD27A':'#FFE9A0';oc.fill(FP);oc.fillStyle='#3A2800';oc.beginPath();oc.arc(31,66,3.4,0,7);oc.arc(49,66,3.4,0,7);oc.fill();oc.restore()}
-function bub(x,y,k,s,me){oc.font=`700 ${Math.max(10,Math.min(15,k*9))}px "M PLUS Rounded 1c",sans-serif`;const w=oc.measureText(s).width+16,h=Math.max(20,Math.min(28,k*14)),by=y-84*k-h-6;oc.fillStyle=me?'#FFD27A':'#fff';oc.beginPath();oc.roundRect(x-w/2,by,w,h,10);oc.fill();oc.fillStyle='#3A2800';oc.textAlign='center';oc.fillText(s,x,by+h*.68)}
-(function ozl(t){requestAnimationFrame(ozl);if(!ozOn&&!oz.classList.contains('on'))return;const W=oz.width,H=oz.height,hz=H*.4,F=W*.95,Pl=PAL(jh());
-A+=JX*.035;const sp=-JY*8;SX=Math.max(-2600,Math.min(2600,SX+Math.sin(A)*sp));SZ=Math.max(-2600,Math.min(2600,SZ+Math.cos(A)*sp));
-arr=Math.min(1,arr+.007);const e=1-(1-arr)**3,CH=90+1100*(1-e)**2,cx=SX-Math.sin(A)*150,cz=SZ-Math.cos(A)*150,sa=Math.sin(A),ca=Math.cos(A);
-const rz=(x,z)=>(x-cx)*sa+(z-cz)*ca,pj=(x,z,h=0)=>{const dx=x-cx,dz=z-cz,r=dx*sa+dz*ca;if(r<20)return null;const s=F/r;return{x:W/2+(dx*ca-dz*sa)*s,y:hz+(CH-h)*s,s,r}};
-let g=oc.createLinearGradient(0,0,0,hz);g.addColorStop(0,'#03050b');g.addColorStop(1,Pl[1]);oc.fillStyle=g;oc.fillRect(0,0,W,hz);
-g=oc.createLinearGradient(0,hz,0,H);g.addColorStop(0,Pl[0]);g.addColorStop(1,'#04060d');oc.fillStyle=g;oc.fillRect(0,hz,W,H-hz);
-for(let i=0;i<70;i++){oc.fillStyle=`rgba(255,255,255,${.25+.35*Math.sin(t/900+i)})`;oc.fillRect((i*97.3+A*60)%W,(i*53.7)%(hz*.95),1.6,1.6)}
-whale(W,hz,t);meteors(W,hz,t);
-oc.strokeStyle='rgba(232,240,255,.4)';oc.lineWidth=1;const G=200,R=2200;
-const sg=(x1,z1,x2,z2)=>{let r1=rz(x1,z1),r2=rz(x2,z2);if(r1<20&&r2<20)return;if(r1<20){const k=(20-r1)/(r2-r1);x1+=(x2-x1)*k;z1+=(z2-z1)*k}else if(r2<20){const k=(20-r2)/(r1-r2);x2+=(x1-x2)*k;z2+=(z1-z2)*k}const a=pj(x1,z1),b=pj(x2,z2);if(a&&b){oc.beginPath();oc.moveTo(a.x,a.y);oc.lineTo(b.x,b.y);oc.stroke()}};
-for(let x=Math.floor((cx-R)/G)*G;x<cx+R;x+=G)sg(x,cz-R,x,cz+R);for(let z=Math.floor((cz-R)/G)*G;z<cz+R;z+=G)sg(cx-R,z,cx+R,z);
-g=oc.createLinearGradient(0,hz,0,hz+H*.2);g.addColorStop(0,Pl[1]);g.addColorStop(1,'rgba(0,0,0,0)');oc.fillStyle=g;oc.fillRect(0,hz,W,H*.2);
-const O=[];const TS=700,ci=Math.floor(cx/TS),cj=Math.floor(cz/TS);
-for(let i=ci-4;i<=ci+4;i++)for(let j=cj-4;j<=cj+4;j++){const x=i*TS+hs(i,j)*400,z=j*TS+hs(j,i)*400;if(Math.hypot(x-SX,z-SZ)<200)continue;O.push({k:0,x,z,h:160+hs(i+9,j)*760,r:rz(x,z)})}
-AV.forEach(a=>{a.a+=(Math.random()-.5)*.08;a.x+=Math.sin(a.a)*1.4;a.z+=Math.cos(a.a)*1.4;const d=Math.hypot(a.x,a.z);if(d>2400){a.a+=3.14}O.push({k:1,x:a.x,z:a.z,t:a.t,r:rz(a.x,a.z)})});
-O.push({k:2,x:SX,z:SZ,t:myText||'ここにいるよ',r:rz(SX,SZ)});O.sort((a,b)=>b.r-a.r);
-O.forEach(o=>{const p=pj(o.x,o.z);if(!p)return;oc.globalAlpha=Math.max(0,Math.min(1,1.4-o.r/2400));
-if(o.k===0){const q=pj(o.x,o.z,o.h),w=44*p.s;if(!q)return;const gg=oc.createLinearGradient(0,q.y,0,p.y);gg.addColorStop(0,'rgba(255,255,255,.95)');gg.addColorStop(1,'rgba(150,130,255,.35)');oc.fillStyle=gg;oc.fillRect(p.x-w/2,q.y,w,p.y-q.y);oc.fillStyle=`rgba(255,226,150,${.7+.3*Math.sin(t/500+o.x)})`;oc.beginPath();oc.arc(q.x,q.y,Math.max(2,w*.8),0,7);oc.fill()}
-else{const k=130/84*p.s;df(p.x,p.y,k,o.k===2);if(o.r<1100||o.k===2)bub(p.x,p.y,k,o.t,o.k===2)}});oc.globalAlpha=1;
-if(warp>0){warp=Math.max(0,warp-.012);oc.strokeStyle=`rgba(200,230,255,${warp})`;oc.lineWidth=2;for(let i=0;i<110;i++){const an=i*2.399,r0=(1-warp)*W*.9*((i%7)+1)/7,r1=r0+W*.35*warp;oc.beginPath();oc.moveTo(W/2+Math.cos(an)*r0,H*.45+Math.sin(an)*r0);oc.lineTo(W/2+Math.cos(an)*r1,H*.45+Math.sin(an)*r1);oc.stroke()}}
-oc.fillStyle='rgba(200,225,255,.85)';oc.font='700 11px "M PLUS Rounded 1c",sans-serif';oc.textAlign='center';oc.fillText('光の層 ― 光でできた、もうひとつの街（フィクション）',W/2,H*.11);
-oc.fillStyle='rgba(200,225,255,.5)';oc.fillText('左のスティックで移動 ／ 空をタップで流星群',W/2,H*.135)})(0);
+  // ---------- time (JST) ----------
+  const jst = () => new Date(Date.now() + 9 * 3600e3); // use getUTC*
+  const pad = n => String(n).padStart(2, '0');
+  const jstStr = (sec = true) => { const d = jst(); return `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}` + (sec ? ':' + pad(d.getUTCSeconds()) : ''); };
+  const dayKey = d => `${d.getUTCFullYear()}-${d.getUTCMonth() + 1}-${d.getUTCDate()}`;
+  function phase() { if (S.theme === 'day') return 'day'; if (S.theme === 'night') return 'night'; const h = jst().getUTCHours(); return h >= 19 || h < 5 ? 'night' : (h < 7 || h >= 17) ? 'dusk' : 'day'; }
+  function applyTheme() {
+    const p = phase(); document.documentElement.dataset.ui = p === 'night' ? 'night' : 'day';
+    $('meta[name=theme-color]').content = p === 'night' ? '#0E0B25' : '#F7F5FF';
+    if (window.World && World.ok) World.setTheme(p);
+    if (map && map.setConfigProperty) { try { map.setConfigProperty('basemap', 'lightPreset', preset()); } catch (e) {} }
+  }
+  const preset = () => { const p = phase(); if (p === 'night') return 'night'; if (p === 'dusk') return jst().getUTCHours() < 12 ? 'dawn' : 'dusk'; return 'day'; };
 
-const WB=new Path2D('M10 55C20 20 80 5 130 25C160 35 185 30 205 10C200 35 195 45 210 70C190 60 170 62 150 72C110 95 40 95 10 55Z'),CT=[...Array(70)].map((_,i)=>[20+hs(i,3)*180,18+hs(i,7)*62,hs(i,11)]);
-function whale(W,hz,t){const h=jh()+new Date().getMinutes()/60,wm=h>=5&&h<18?Math.sin((h-5)/13*Math.PI):0,s=W/230,mx=(a,b)=>Math.round(a+(b-a)*wm);oc.save();oc.translate(W/2-105*s+Math.sin(t/4000)*14,hz*.18+Math.sin(t/2600)*8);oc.scale(s,s);
-const g=oc.createLinearGradient(0,0,0,95);g.addColorStop(0,`rgb(${mx(190,255)},${mx(200,210)},${mx(240,122)})`);g.addColorStop(1,`rgb(${mx(40,200)},${mx(46,120)},${mx(100,60)})`);oc.fillStyle=g;oc.shadowColor=wm>.3?'#FFD27A':'#E8F0FF';oc.shadowBlur=30;oc.fill(WB);oc.shadowBlur=0;
-oc.save();oc.clip(WB);oc.fillStyle='rgba(232,240,255,.22)';[[55,45,26,14],[110,42,22,12],[150,58,18,9]].forEach(([a,b,c,d])=>{oc.beginPath();oc.ellipse(a,b,c,d,.3,0,7);oc.fill()});
-CT.forEach(([a,b,c],i)=>{oc.fillStyle=c>.5?`rgba(255,210,122,${.5+.5*Math.sin(t/500+i)})`:`rgba(232,240,255,${.4+.4*Math.sin(t/700+i)})`;oc.fillRect(a,b,1.8,1.8)});oc.restore();oc.fillStyle='#0A1228';oc.beginPath();oc.arc(44,48,2.2,0,7);oc.fill();oc.restore()}
-let MT=[],mtUntil=0;function meteors(W,hz){if((jh()===2||Date.now()<mtUntil)&&Math.random()<.08)MT.push({x:Math.random()*W*1.2,y:-10,l:60+Math.random()*80,v:6+Math.random()*5});
-MT=MT.filter(m=>m.y<hz);MT.forEach(m=>{m.x-=m.v*.8;m.y+=m.v*.5;const g=oc.createLinearGradient(m.x,m.y,m.x+m.l*.8,m.y-m.l*.5);g.addColorStop(0,'rgba(255,230,170,1)');g.addColorStop(1,'rgba(255,230,170,0)');oc.strokeStyle=g;oc.lineWidth=2;oc.beginPath();oc.moveTo(m.x,m.y);oc.lineTo(m.x+m.l*.8,m.y-m.l*.5);oc.stroke()})}
-oz.onclick=e=>{if(e.clientY<oz.height*.4){mtUntil=Date.now()+8000;V(20)}};
-const sc=$('sc'),sx=sc.getContext('2d'),SG=new Set();let scOn=0,sd=0;sc.width=innerWidth;sc.height=innerHeight;
-{const g=sx.createLinearGradient(0,0,0,sc.height);g.addColorStop(0,'#0A1228');g.addColorStop(.6,'#1A1030');g.addColorStop(1,'#2A1A3A');sx.globalAlpha=.95;sx.fillStyle=g;sx.fillRect(0,0,sc.width,sc.height);sx.globalAlpha=1}
-const sm=e=>{const q=e.touches?e.touches[0]:e;sx.globalCompositeOperation='destination-out';sx.beginPath();sx.arc(q.clientX,q.clientY,34,0,7);sx.fill();const k=Math.floor(q.clientX/40)+','+Math.floor(q.clientY/40);if(!SG.has(k)){SG.add(k);addPts(1)}e.preventDefault()};
-['touchstart','touchmove'].forEach(n=>sc.addEventListener(n,sm,{passive:false}));sc.addEventListener('mousedown',()=>sd=1);sc.addEventListener('mousemove',e=>sd&&sm(e));addEventListener('mouseup',()=>sd=0);
-$('scb').onclick=()=>{scOn=!scOn;sc.classList.toggle('on',scOn);$('scb').textContent=scOn?'闇をなぞる中':'闇をなぞる';V(15)};
-const STM=[['炎',()=>flame(30,0)],['星',()=>'<svg width="30" height="30" viewBox="0 0 24 24"><polygon points="12,2 15,9 22,9.500 16.500,14 18.500,21.500 12,17.500 5.500,21.500 7.500,14 2,9.500 9,9" fill="#FFD27A"/></svg>'],['アヒル',()=>'<svg width="34" height="30" viewBox="0 0 34 30"><ellipse cx="15" cy="20" rx="12" ry="8" fill="#E8F0FF"/><circle cx="24" cy="10" r="7" fill="#E8F0FF"/><path d="M29 10l6 2-6 3z" fill="#FFB347"/><circle cx="26" cy="8.500" r="1.400" fill="#0A1228"/></svg>']];
-let stSel=-1,stamps=[];STM.forEach(([n,f],i)=>{const b=document.createElement('button');b.className='stb';b.setAttribute('aria-label',n);b.innerHTML=f();b.onclick=()=>{stSel=stSel===i?-1:i;[...$('stw').children].forEach((x,j)=>x.classList.toggle('on',j===stSel));[...$('sw').children].forEach(x=>x.classList.remove('on'));V(10)};$('stw').appendChild(b)});
-[...$('sw').children].forEach(d=>d.addEventListener('click',()=>{stSel=-1;[...$('stw').children].forEach(x=>x.classList.remove('on'))}));
-function putStamp(ll){const el=document.createElement('div');el.innerHTML=STM[stSel][1]();el.style.cssText='filter:drop-shadow(0 0 8px #FFD27A);animation:pop .5s var(--sp)';stamps.push({m:new mapboxgl.Marker({element:el}).setLngLat(ll).addTo(map),ts:Date.now()});V(25);addPts(3)}
-setInterval(()=>{const n=Date.now();stamps=stamps.filter(s=>n-s.ts<864e5||(s.m.remove(),0))},60000);
-const CN=['あなた','夜勤明け','朝ラン','看病の夜','受験生'];$('cring').innerHTML=CN.map((n,i)=>`<div class="cp"><div class="cb">${flame(30,0,i===1?'s':'n')}</div>${n}</div>`).join('');
-setInterval(()=>{const ps=[...$('cring').children];ps.forEach(p=>p.classList.remove('tk'));if($('call').classList.contains('on')&&!$('cs').classList.contains('on'))ps[1+Math.floor(Math.random()*4)].classList.add('tk')},1300);
-$('cl').onclick=()=>{$('call').classList.toggle('on');V(20)};$('cx').onclick=()=>{$('call').classList.remove('on');V(10)};
-['cm','cs'].forEach(i=>$(i).onclick=()=>{$(i).classList.toggle('on');V(12)});
-$('cv').onclick=()=>{const s=$('cscr');s.textContent=$('cu').value.trim()?'▶ みんなで同じ動画を見ます（ダミー表示）':'URLを入れてね';s.classList.add('on');V(15)};
+  // streak
+  (function () { const today = dayKey(jst()), y = dayKey(new Date(jst().getTime() - 864e5)); if (S.lastDay !== today) { S.streak = S.lastDay === y ? S.streak + 1 : 1; S.lastDay = today; save(); } })();
+
+  // ---------- ui helpers ----------
+  function toast(text, color) { const t = $('#toast'); t.innerHTML = ''; if (color) { const a = document.createElement('i'); a.className = 'tav'; a.appendChild(F(color, 30)); t.appendChild(a); } const s = document.createElement('span'); s.textContent = text; t.appendChild(s); t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 3200); }
+  function addPts(n, pop = true) { S.points += n; save(); if (pop) { const e = document.createElement('div'); e.className = 'pts-pop'; e.textContent = '+' + n; document.body.appendChild(e); setTimeout(() => e.remove(), 1400); } renderMeBits(); }
+  const pages = []; // stack
+  function openPage(id) { const p = $('#' + id); if (pages[pages.length - 1] === id) return; pages.push(id); p.classList.add('on'); p.style.zIndex = 40 + pages.length; V(8); }
+  function closePage() { const id = pages.pop(); if (!id) return; $('#' + id).classList.remove('on'); V(6); if (id === 'room') leaveRoom(); if (id === 'watch') stopTheater(); }
+  $$('[data-back]').forEach(b => b.onclick = closePage);
+  let sheet = null;
+  function openSheet(id) { closeSheet(); sheet = id; $('#' + id).classList.add('on'); $('#scrim').classList.add('on'); V(8); }
+  function closeSheet() { if (!sheet) return; $('#' + sheet).classList.remove('on'); $('#scrim').classList.remove('on'); sheet = null; }
+  $('#scrim').onclick = closeSheet; $$('[data-close]').forEach(b => b.onclick = closeSheet);
+  function show(id) { $$('.screen').forEach(s => s.classList.toggle('on', s.id === id)); }
+
+  // ---------- splash ----------
+  function splash() {
+    $('#spF').appendChild(F('tomoshibi', 150, true, { delay: 0 }));
+    $('#spT').innerHTML = [...'ともしび'].map((c, i) => `<span style="animation-delay:${0.7 + i * 0.09}s">${c}</span>`).join('');
+  }
+
+  // ---------- onboarding ----------
+  const SLIDES = [
+    { h: 'ひとりじゃない夜に、<br>灯をひとつ。', p: '同じ時間を過ごしている誰かの灯が、<br>地図とワールドに灯ります。', hero: 'people' },
+    { h: 'ことばの壁を、<br>こえていく。', p: '世界中の灯と、自動翻訳で話せます。<br>あなたは自分のことばのままで。', hero: 'lang' },
+    { h: 'ひとつの灯で、<br>どこへでも。', p: '年齢も、性別も、住む場所も関係なく。<br>あなたの灯が、そのままIDになります。', hero: 'id' },
+  ];
+  let si = 0;
+  function onbRender() {
+    const s = SLIDES[si], hero = $('#onbHero'); $('#onbProg').style.width = ((si + 1) / 3 * 66) + '%';
+    const txt = $('#onbTxt'); txt.classList.add('swap');
+    setTimeout(() => { txt.querySelector('h2').innerHTML = s.h; txt.querySelector('p').innerHTML = s.p; txt.classList.remove('swap'); }, 180);
+    hero.innerHTML = '<i class="pedestal"></i>';
+    const main = document.createElement('div'); main.className = 'float'; main.appendChild(F(S.color || 'tomoshibi', 150)); hero.appendChild(main);
+    const orb = (x, y, html, d) => { const o = document.createElement('div'); o.className = 'orbit'; o.style.cssText = `left:calc(50% + ${x}px);top:calc(50% + ${y}px);animation-delay:${d}s`; const w = document.createElement('div'); w.style.cssText = 'transform:translate(-50%,-50%);animation:mkIn .7s var(--sp) backwards;animation-delay:' + (0.1 + d * 0.3) + 's'; if (typeof html === 'string') w.innerHTML = html; else w.appendChild(html); o.appendChild(w); hero.appendChild(o); return w; };
+    if (s.hero === 'people') {
+      [[-120, -110, 'aobi', '看病の夜'], [110, -130, 'sakura', 'テスト勉強'], [-130, 70, 'wakaba', '帰り道'], [120, 60, 'tsuki', '眠れない']].forEach(([x, y, c, t], i) => {
+        const w = document.createElement('div'); w.style.cssText = 'display:flex;flex-direction:column;align-items:center'; w.innerHTML = `<span class="obub" style="font-size:12px;padding:6px 11px">${t}</span>`; w.appendChild(F(c, 46)); orb(x, y, w, i * 0.4);
+      });
+    } else if (s.hero === 'lang') {
+      [[-110, -120, 'Hello', '英語'], [100, -100, '안녕하세요', '韓国語'], [-120, 50, 'Hola', 'スペイン語'], [110, 70, '你好', '中国語']].forEach(([w, l], i, a) => orb(a[i][0], a[i][1], `<span class="obub">${a[i][2]}<small>→ こんにちは</small></span>`, i * 0.5));
+    } else {
+      orb(0, 118, `<span class="obub" style="padding:10px 16px;background:linear-gradient(135deg,#2A1E86,#5B4CFF 55%,#FF7AA8);color:#fff;font-size:12px;letter-spacing:.2em">TOMOSHIBI ID</span>`, 0.2);
+      [[-120, -90, 'device', 'スマホ'], [118, -96, 'globe', 'PC'], [-118, 40, 'tv', 'テレビ'], [118, 34, 'users', '広場']].forEach(([x, y, n, t], i) => orb(x, y, `<span class="obub">${ic(n)}${t}</span>`, i * 0.4));
+    }
+    $('#onbGo').textContent = si < 2 ? 'つぎへ' : 'はじめる';
+  }
+  $('#onbGo').onclick = () => { V(12); if (si < 2) { si++; onbRender(); } else goCreate(); };
+  $('#onbSkip').onclick = goCreate;
+
+  // ---------- create avatar ----------
+  let crColor = S.color || 'tomoshibi', crLang = S.lang || 'ja';
+  function goCreate() {
+    show('create');
+    const sw = $('#crSw'); sw.innerHTML = '';
+    Object.entries(PAL).forEach(([k, p]) => { const b = document.createElement('button'); b.className = 'sw' + (k === crColor ? ' on' : ''); b.style.setProperty('--c', `radial-gradient(circle at 35% 30%, rgb(${p.core.map(x => x * 255 | 0)}), rgb(${p.mid.map(x => x * 255 | 0)}) 55%, rgb(${p.edge.map(x => x * 255 | 0)}))`); b.innerHTML = `<i></i>${p.name}`; b.onclick = () => { crColor = k; V(10); goCreateUpd(); }; sw.appendChild(b); });
+    const lg = $('#crLang'); lg.innerHTML = ''; D.LANGS.forEach(l => { const c = document.createElement('button'); c.className = 'chip' + (l.id === crLang ? ' on' : ''); c.textContent = l.name; c.onclick = () => { crLang = l.id; V(8); [...lg.children].forEach(x => x.classList.toggle('on', x === c)); }; lg.appendChild(c); });
+    $('#crName').value = S.name || ''; $('#crName').oninput = () => $('#crGo').disabled = !$('#crName').value.trim(); $('#crName').oninput();
+    goCreateUpd();
+  }
+  function goCreateUpd() {
+    const f = $('#crFlame'); f.innerHTML = ''; const fl = F(crColor, 150); fl.classList.add('float'); f.appendChild(fl);
+    const p = PAL[crColor]; $('#crGlow').style.setProperty('--gc', `rgba(${p.mid.map(x => x * 255 | 0)},.4)`);
+    [...$('#crSw').children].forEach((b, i) => b.classList.toggle('on', Object.keys(PAL)[i] === crColor));
+  }
+  $('#crBack').onclick = () => { show('onb'); };
+  $('#crGo').onclick = () => { S.name = $('#crName').value.trim().slice(0, 12); S.color = crColor; S.lang = crLang; S.onboarded = true; save(); V(20); openStatus(true); };
+
+  // ---------- status (required) ----------
+  let stRequired = false;
+  function openStatus(required) {
+    stRequired = !!required; $('#statusScr').classList.add('on');
+    $('#stClose').style.visibility = stRequired ? 'hidden' : 'visible';
+    const f = $('#stFlame'); f.innerHTML = ''; f.appendChild(F(S.color, 130));
+    const ch = $('#stChips'); ch.innerHTML = ''; D.SUGGEST.forEach(s => { const c = document.createElement('button'); c.className = 'chip'; c.textContent = s; c.onclick = () => { $('#stIn').value = s; upd(); V(8); }; ch.appendChild(c); });
+    const inp = $('#stIn'); inp.value = stRequired ? '' : (S.status || '');
+    const upd = () => { const v = inp.value.trim(); $('#stCt').textContent = inp.value.length + '/20'; $('#stGo').disabled = !v; $('#stBub').textContent = v; $('#stBub').classList.toggle('on', !!v); [...ch.children].forEach(c => c.classList.toggle('on', c.textContent === v)); };
+    inp.oninput = upd; upd();
+  }
+  $('#stClose').onclick = () => { if (!stRequired) $('#statusScr').classList.remove('on'); };
+  $('#stGo').onclick = async () => {
+    const v = $('#stIn').value.trim(); if (!v) return;
+    S.status = v; S.statusAt = Date.now(); S.lit++; save(); V([20, 40, 60]);
+    const wasReq = stRequired;
+    $('#statusScr').classList.remove('on');
+    if (wasReq) { await enterHome(); }
+    updateMe(); addPts(10);
+    toast('あなたの灯がともりました', S.color);
+  };
+
+  // ---------- home / map ----------
+  let map = null, me = [139.7671, 35.6812], meMarker = null, nearMarkers = [], homeReady = false;
+  const STEP = 0.004, snap = v => Math.round(v / STEP) * STEP;
+  async function locate() {
+    if (!navigator.geolocation) return;
+    await new Promise(r => navigator.geolocation.getCurrentPosition(p => { me = [snap(p.coords.longitude), snap(p.coords.latitude)]; r(); }, () => r(), { timeout: 6000, maximumAge: 300000 }));
+  }
+  async function enterHome() {
+    show('home'); applyTheme();
+    if (homeReady) return; homeReady = true;
+    renderMeBits();
+    await Promise.race([locate(), sleep(2500)]);
+    initMap(); startWatchers();
+  }
+  function initMap() {
+    const el = $('#map');
+    if (!window.mapboxgl) { el.classList.add('nomap'); el.dataset.msg = '地図を読み込めませんでした。通信を確認して開き直してください。'; return; }
+    try {
+      mapboxgl.accessToken = MAPBOX_TOKEN;
+      map = new mapboxgl.Map({ container: 'map', style: 'mapbox://styles/mapbox/standard', center: me, zoom: 15.3, pitch: 58, bearing: -18, language: 'ja', projection: 'globe',
+        config: { basemap: { lightPreset: preset(), showPointOfInterestLabels: true, showTransitLabels: true } }, attributionControl: false, logoPosition: 'top-left' });
+      map.addControl(new mapboxgl.AttributionControl({ compact: true }), 'top-left');
+      map.on('style.load', () => { try { map.setConfigProperty('basemap', 'lightPreset', preset()); } catch (e) {} });
+      map.on('load', () => { placeMarkers(); });
+      map.on('error', e => { if (e && e.error && /401|403|token/i.test(String(e.error.message || e.error.status))) showErr('地図のトークンを確認してください'); });
+    } catch (e) { el.classList.add('nomap'); el.dataset.msg = 'この端末では地図を表示できませんでした。'; }
+  }
+  function marker(status, color, mine) {
+    const e = document.createElement('div'); e.className = 'mk' + (mine ? ' me' : '');
+    e.innerHTML = `<div class="mk-b">${esc(status)}</div>`;
+    const f = F(color, mine ? 62 : 44); e.appendChild(f);
+    const s = document.createElement('i'); s.className = 'mk-s'; e.appendChild(s);
+    if (mine) e.insertAdjacentHTML('beforeend', '<i class="ring"></i><i class="ring r2"></i>');
+    return e;
+  }
+  function placeMarkers() {
+    if (!map) return;
+    nearMarkers.forEach(m => m.remove()); nearMarkers = [];
+    D.NEARBY.forEach((n, i) => {
+      const el = marker(n.s, n.c); el.style.animationDelay = (0.6 + i * 0.12) + 's';
+      el.onclick = ev => { ev.stopPropagation(); V([15, 30, 15]); el.classList.remove('ping'); void el.offsetWidth; el.classList.add('ping'); const t = document.createElement('span'); t.className = 'fxt'; t.textContent = '見てるよ'; el.appendChild(t); setTimeout(() => t.remove(), 1500); if (!S.seen[n.s]) { S.seen[n.s] = 1; addPts(5); } else save(); };
+      nearMarkers.push(new mapboxgl.Marker({ element: el, anchor: 'bottom' }).setLngLat([me[0] + n.d[0], me[1] + n.d[1]]).addTo(map));
+    });
+    if (meMarker) meMarker.remove();
+    const el = marker(S.status, S.color, true); let taps = [];
+    el.onclick = ev => { ev.stopPropagation(); const now = Date.now(); taps = taps.filter(t => now - t < 900); taps.push(now); if (taps.length >= 3) { taps = []; V([60, 80, 60]); openSheet('sSos'); } else { V(10); el.classList.remove('ping'); void el.offsetWidth; el.classList.add('ping'); } };
+    meMarker = new mapboxgl.Marker({ element: el, anchor: 'bottom' }).setLngLat(me).addTo(map);
+    $('#nearTxt').textContent = `近くに ${D.NEARBY.length} の灯`;
+  }
+  function updateMe() {
+    if (meMarker) { const b = meMarker.getElement().querySelector('.mk-b'); b.textContent = S.status; }
+    if (window.World && World.ok) World.setMe({ status: S.status, color: S.color });
+    renderMeBits();
+  }
+  function renderMeBits() {
+    const mb = $('#meBtn'); if (mb && (!mb.dataset.c || mb.dataset.c !== S.color)) { mb.innerHTML = ''; mb.appendChild(F(S.color, 42)); mb.dataset.c = S.color; }
+    const lo = $('#lightOrb'); if (lo && lo.dataset.c !== S.color && homeReady) { lo.innerHTML = ''; lo.appendChild(F(S.color, 60)); lo.dataset.c = S.color; }
+    if ($('#me').classList.contains('on')) renderMe();
+  }
+  $('#meBtn').onclick = () => { renderMe(); openPage('me'); };
+  $('#bellBtn').onclick = () => { renderNotif(); $('#bellBadge').classList.remove('on'); openSheet('sNotif'); };
+  $('#watchBtn').onclick = () => { openWatch('sports'); };
+  $('#locBtn').onclick = () => { V(10); map && map.flyTo({ center: me, zoom: 15.3, pitch: 58, bearing: -18, duration: 1400 }); };
+  $('#goLight').onclick = () => openStatus(false);
+  $('#goRooms').onclick = () => { renderRooms(); openPage('rooms'); };
+  $('#goWorld').onclick = () => enterWorld();
+  $('#worldFromRooms').onclick = () => { closePage(); enterWorld(); };
+
+  // clock
+  setInterval(() => { $('#clk').textContent = jstStr(); $('#wSub').textContent = jstStr(false) + ' JST'; const d = jst(); if (d.getUTCSeconds() === 0) { applyTheme(); eventCheck(d); } updateCountdowns(); }, 1000);
+
+  // simulated "見てるよ" from others
+  function startWatchers() {
+    const tick = () => { setTimeout(() => { if ($('#home').classList.contains('on') && !document.hidden) { const w = D.WATCHERS[Math.floor(Math.random() * D.WATCHERS.length)], c = Object.keys(PAL)[Math.floor(Math.random() * 5)]; S.notif.unshift({ w, c, at: Date.now() }); S.notif = S.notif.slice(0, 30); save(); $('#bellBadge').classList.add('on'); toast(`「${w}」の灯が、あなたを見てる`, c); } tick(); }, 35000 + Math.random() * 40000); };
+    setTimeout(() => { S.notif.unshift({ w: '看病の夜', c: 'wakaba', at: Date.now() }); save(); $('#bellBadge').classList.add('on'); toast('「看病の夜」の灯が、あなたを見てる', 'wakaba'); }, 9000);
+    tick();
+  }
+  function renderNotif() {
+    const l = $('#ntList'); l.innerHTML = '';
+    if (!S.notif.length) { l.innerHTML = '<p class="s" style="color:var(--sub);padding:20px 0;text-align:center">まだありません</p>'; return; }
+    S.notif.forEach(n => { const r = document.createElement('div'); r.className = 'nt'; const a = document.createElement('i'); a.className = 'av'; a.appendChild(F(n.c, 34)); r.appendChild(a); const m = Math.max(1, Math.round((Date.now() - n.at) / 60000)); r.insertAdjacentHTML('beforeend', `<div><b>「${esc(n.w)}」の灯が見てる</b><small>${m < 60 ? m + '分前' : Math.round(m / 60) + '時間前'}</small></div>`); l.appendChild(r); });
+  }
+
+  // ---------- world ----------
+  let worldInit = false, inWorld = false;
+  const DCOUNT = () => { const o = id => (D.ROOMS.find(r => r.id === id) || {}).online || 0; return { yofukashi: o('yofukashi'), stadium: o('baseball') + o('soccer') + o('basket') + o('fight'), theater: o('theater'), world: o('world'), study: o('study'), run: o('run'), night: o('nightshift'), oshi: o('oshi') }; };
+  const DICON = { dome: 'moon', stadium: 'ball', theater: 'tv', globe: 'globe', tower: 'book', track: 'run', lounge: 'cup', stage: 'star' };
+  function initWorld() {
+    if (worldInit) return World.ok; worldInit = true;
+    if (!World.init($('#wcv'), $('#wlb'))) { showErr('この端末では3D表示ができませんでした'); return false; }
+    World.setCounts(DCOUNT()); World.setTheme(phase()); World.setMe({ status: S.status, color: S.color });
+    const st = $('#wStrip'); st.innerHTML = '';
+    World.DISTRICTS.forEach(d => { const b = document.createElement('button'); b.className = 'wd'; b.style.setProperty('--c', d.col); b.style.setProperty('--c2', shade(d.col)); b.style.setProperty('--c3', d.col + '66');
+      b.innerHTML = `<i class="dot">${ic(DICON[d.kind])}</i><b>${d.name}</b><small>${(DCOUNT()[d.id] || 0).toLocaleString()} 人</small>`; b.onclick = () => { V(10); World.flyTo(d.id); }; st.appendChild(b); });
+    World.on('district', d => {
+      $('#wpIc').style.setProperty('--c', d.col); $('#wpIc').style.setProperty('--c2', shade(d.col)); $('#wpIc').innerHTML = ic(DICON[d.kind]);
+      $('#wpName').textContent = d.name; $('#wpSub').textContent = d.sub;
+      const row = $('#wpRow'); row.innerHTML = ''; ['tomoshibi', 'aobi', 'sakura', 'tsuki', 'wakaba'].forEach(c => row.appendChild(F(c, 36))); row.insertAdjacentHTML('beforeend', `<small>${(DCOUNT()[d.id] || 0).toLocaleString()} 人がいま灯してる</small>`);
+      $('#wpGo').onclick = () => { V(15); const g = d.go; if (g.t === 'room') openRoom(g.id); else openWatch(g.tab); };
+      $('#wPanel').classList.add('on'); $('#wStrip').classList.add('off'); $('#wHint').style.opacity = 0;
+    });
+    World.on('overview', () => { $('#wPanel').classList.remove('on'); $('#wStrip').classList.remove('off'); });
+    World.on('hub', () => toast('ともしびの灯台 ― みんなの灯が集まる場所', 'tomoshibi'));
+    return true;
+  }
+  const shade = h => { const n = parseInt(h.slice(1), 16); const f = x => Math.max(0, Math.round(x * 0.72)).toString(16).padStart(2, '0'); return '#' + f(n >> 16 & 255) + f(n >> 8 & 255) + f(n & 255); };
+  async function enterWorld() {
+    if (inWorld) return; inWorld = true; V([20, 40]);
+    const w = $('#warp');
+    if (map) { map.flyTo({ center: me, zoom: 1.4, pitch: 0, bearing: 0, duration: 1900, essential: true }); await sleep(1250); }
+    streaks(); w.className = 'in'; await sleep(900);
+    if (!initWorld()) { w.className = 'out'; inWorld = false; return; }
+    show('world'); World.setTheme(phase()); World.start(); World.intro();
+    $('#wPanel').classList.remove('on'); $('#wStrip').classList.remove('off'); $('#wHint').style.opacity = 1; setTimeout(() => $('#wHint').style.opacity = 0, 5000);
+    w.className = 'out';
+  }
+  async function exitWorld() {
+    if (!inWorld) return; V(15); const w = $('#warp'); w.className = 'in'; await sleep(800);
+    World.stop(); show('home'); inWorld = false;
+    if (map) { map.jumpTo({ center: me, zoom: 2.4, pitch: 0, bearing: 0 }); map.flyTo({ center: me, zoom: 15.3, pitch: 58, bearing: -18, duration: 2800, essential: true }); }
+    w.className = 'out';
+  }
+  function streaks() { const w = $('#warp'); w.innerHTML = ''; for (let i = 0; i < 36; i++) { const s = document.createElement('i'); s.className = 'streak'; s.style.transform = `rotate(${i * 10}deg) translateY(${60 + Math.random() * 80}px)`; s.style.height = (80 + Math.random() * 160) + 'px'; w.appendChild(s); } }
+  $('#wBack').onclick = exitWorld;
+  $('#wHome').onclick = () => { V(8); World.overview(); };
+  $('#wpBack').onclick = () => { V(8); World.overview(); };
+
+  // ---------- rooms ----------
+  let cat = 'すべて';
+  function roomCard(r) {
+    const b = document.createElement('button'); b.className = 'rc'; b.style.setProperty('--c', r.col); b.style.setProperty('--c2', r.col2);
+    const cov = document.createElement('div'); cov.className = 'cov'; cov.innerHTML = ic(r.icon) + (r.live ? '<span class="live-tag">LIVE</span>' : r.langs.length > 1 ? `<span class="langs">${r.langs.slice(0, 3).map(l => `<i>${l.toUpperCase()}</i>`).join('')}</span>` : '');
+    [...new Set(r.msgs.map(m => m.c))].slice(0, 3).forEach((c, i) => cov.appendChild(F(c, i === 1 ? 46 : 38, true)));
+    b.appendChild(cov); b.insertAdjacentHTML('beforeend', `<b>${esc(r.name)}</b><small>${r.online.toLocaleString()} 人がいま灯してる</small>`);
+    b.onclick = () => openRoom(r.id); return b;
+  }
+  function renderRooms() {
+    const cats = $('#cats'); cats.innerHTML = ''; D.CATS.forEach(c => { const b = document.createElement('button'); b.className = 'chip' + (c === cat ? ' on' : ''); b.textContent = c; b.onclick = () => { cat = c; V(6); renderRooms(); }; cats.appendChild(b); });
+    const q = $('#rq').value.trim(); const ok = r => (cat === 'すべて' || r.cat === cat) && (!q || (r.name + r.desc).includes(q));
+    const h = $('#heroRoom'); h.innerHTML = `<span class="tag">${ic('translate')}自動翻訳つき</span><h3>世界の窓</h3><p>英語・韓国語・中国語・スペイン語。<br>相手のことばが、日本語で届きます。</p><div class="bubs"><span>Hello from Toronto!</span><span>トロントからこんにちは！</span></div><button class="btn">のぞいてみる</button>`;
+    h.querySelector('.btn').onclick = () => openRoom('world'); h.style.display = (cat === 'すべて' || cat === '世界') && !q ? '' : 'none';
+    const jn = $('#rJoined'), al = $('#rAll'); jn.innerHTML = al.innerHTML = '';
+    D.ROOMS.filter(ok).forEach(r => (S.joined.includes(r.id) ? jn : al).appendChild(roomCard(r)));
+    jn.previousElementSibling.style.display = jn.children.length ? '' : 'none';
+  }
+  $('#rq').oninput = () => renderRooms();
+
+  // ---------- room / chat ----------
+  let room = null, botT = 0, liveT = 0;
+  function openRoom(id) {
+    room = D.ROOMS.find(r => r.id === id); if (!room) return;
+    if (!S.joined.includes(id)) { S.joined.push(id); save(); }
+    $('#rmIc').style.setProperty('--c', room.col); $('#rmIc').style.setProperty('--c2', room.col2); $('#rmIc').innerHTML = ic(room.icon);
+    $('#rmName').textContent = room.name; $('#rmSub').textContent = `● ${room.online.toLocaleString()} 人がいま灯してる`;
+    $('#trTog').classList.toggle('on', S.tr); $('#trTog').style.display = room.langs.some(l => l !== 'ja') ? '' : 'none';
+    const mem = $('#rmMembers'); mem.innerHTML = ''; const users = [{ u: 'あなた', c: S.color }, ...uniq(room.msgs.concat(room.bots).map(m => ({ u: m.u, c: m.c })))];
+    users.forEach(u => { const d = document.createElement('div'); d.className = 'm'; d.appendChild(F(u.c, 38)); d.insertAdjacentHTML('beforeend', `<span>${esc(u.u)}</span>`); mem.appendChild(d); });
+    const lh = $('#liveHd'); lh.innerHTML = room.live ? `<div class="live-hd" style="--c:${room.col};--c2:${room.col2}"><span class="lv">LIVE</span><p>試合の映像は流れません。テレビや配信を見ながら、みんなで実況する観戦席です。</p></div>` : '';
+    const rx = $('#reacts'); rx.classList.toggle('hide', !room.live); rx.innerHTML = ''; D.REACTS.forEach(r => { const b = document.createElement('button'); b.textContent = r.k; b.style.setProperty('--c', r.c); b.onclick = () => { V(12); flyer(r, $('#room'), true); addPtsQuiet(1); }; rx.appendChild(b); });
+    renderMsgs(); openPage('room');
+    clearInterval(liveT); if (room.live) liveT = setInterval(() => { if (Math.random() < 0.7) flyer(D.REACTS[Math.floor(Math.random() * D.REACTS.length)], $('#room')); if (Math.random() < 0.18) botSay(); }, 900);
+  }
+  const uniq = a => { const s = new Set(); return a.filter(x => !s.has(x.u) && s.add(x.u)); };
+  function leaveRoom() { clearInterval(liveT); clearTimeout(botT); room = null; }
+  function addPtsQuiet(n) { S.points += n; save(); }
+  function flyer(r, host, mine) {
+    const e = document.createElement('span'); e.className = 'flyer'; e.textContent = r.k; e.style.setProperty('--c', r.c); e.style.setProperty('--dx', (Math.random() * 80 - 40) + 'px');
+    const hb = host.getBoundingClientRect(); e.style.left = (mine ? 30 + Math.random() * (hb.width - 120) : Math.random() * (hb.width - 90)) + 'px'; e.style.bottom = (mine ? 150 : 120 + Math.random() * 40) + 'px';
+    host.appendChild(e); setTimeout(() => e.remove(), 2300);
+  }
+  function msgEl(m) {
+    const mine = !!m.mine, foreign = m.l !== 'ja' && m.ja;
+    const w = document.createElement('div'); w.className = 'msg' + (mine ? ' mine' : '');
+    if (!mine) { const a = document.createElement('i'); a.className = 'av'; a.appendChild(F(m.c, 30)); w.appendChild(a); }
+    const col = document.createElement('div'); col.style.minWidth = '0';
+    if (!mine) col.insertAdjacentHTML('beforeend', `<div class="who">${esc(m.u)}</div>`);
+    const showTr = foreign && S.tr;
+    const bb = document.createElement('div'); bb.className = 'bb'; bb.textContent = showTr ? m.ja : m.t; col.appendChild(bb);
+    if (showTr) { const tr = document.createElement('div'); tr.className = 'tr'; tr.innerHTML = `${ic('translate')}${D.LANG_NAME[m.l] || ''}から翻訳 ・ <button>原文</button>`; tr.querySelector('button').onclick = () => { let o = bb.querySelector('.orig'); if (o) o.remove(); else { o = document.createElement('div'); o.className = 'orig'; o.textContent = m.t; bb.appendChild(o); } }; col.appendChild(tr); }
+    if (mine && m.out) { const tr = document.createElement('div'); tr.className = 'tr'; tr.innerHTML = `${ic('translate')}<span>${esc(m.out)}</span>`; col.appendChild(tr); }
+    w.appendChild(col); return w;
+  }
+  function renderMsgs() {
+    const box = $('#msgs'); box.innerHTML = '';
+    if (room.langs.some(l => l !== 'ja')) box.insertAdjacentHTML('beforeend', `<div class="sys">${S.tr ? '自動翻訳オン ・ 相手には相手のことばで届きます' : '自動翻訳オフ ・ 原文で表示しています'}</div>`);
+    const all = room.msgs.concat(S.msgs[room.id] || []);
+    all.forEach((m, i) => { const e = msgEl(m); e.style.animationDelay = Math.min(i * 0.05, 0.4) + 's'; box.appendChild(e); });
+    box.scrollTop = box.scrollHeight;
+  }
+  $('#trTog').onclick = () => { S.tr = !S.tr; save(); V(10); $('#trTog').classList.toggle('on', S.tr); renderMsgs(); };
+  $('#composer').onsubmit = async e => {
+    e.preventDefault(); const inp = $('#msgIn'), t = inp.value.trim(); if (!t || !room) return; inp.value = '';
+    const m = { u: S.name || 'あなた', c: S.color, l: S.lang, t, mine: 1, at: Date.now() };
+    (S.msgs[room.id] = S.msgs[room.id] || []).push(m); S.msgs[room.id] = S.msgs[room.id].slice(-60); save();
+    const box = $('#msgs'), el = msgEl(m); box.appendChild(el); box.scrollTop = box.scrollHeight; V(8); addPtsQuiet(2);
+    const target = room.langs.find(l => l !== S.lang); const r0 = room;
+    if (target) {
+      const tr = document.createElement('div'); tr.className = 'tr'; tr.innerHTML = `${ic('translate')}<span>${D.LANG_NAME[target] || target}に翻訳中…</span>`; el.lastChild.appendChild(tr);
+      const out = await translate(t, S.lang, target);
+      m.out = out ? `${D.LANG_NAME[target]}で届きます：${out}` : `${D.LANG_NAME[target]}への翻訳は、通信できるときに表示されます`; save();
+      tr.querySelector('span').textContent = m.out;
+    }
+    if (room === r0) { clearTimeout(botT); botT = setTimeout(botSay, 900 + Math.random() * 1200); }
+  };
+  function botSay() {
+    if (!room) return; const r0 = room, box = $('#msgs');
+    const ty = document.createElement('div'); ty.className = 'msg'; ty.innerHTML = '<i class="av"></i><div class="bb typing"><i></i><i></i><i></i></div>';
+    const b = room.bots[Math.floor(Math.random() * room.bots.length)]; ty.firstChild.appendChild(F(b.c, 30));
+    box.appendChild(ty); box.scrollTop = box.scrollHeight;
+    setTimeout(() => { ty.remove(); if (room !== r0) return; const m = Object.assign({}, b, { at: Date.now() }); box.appendChild(msgEl(m)); box.scrollTop = box.scrollHeight; }, 1200 + Math.random() * 900);
+  }
+  const TRC = {};
+  async function translate(text, from, to) {
+    const k = from + to + text; if (TRC[k]) return TRC[k];
+    try {
+      const ctl = new AbortController(); setTimeout(() => ctl.abort(), 6000);
+      const r = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=${from}|${to === 'zh' ? 'zh-CN' : to}`, { signal: ctl.signal });
+      const j = await r.json(); const out = j && j.responseData && j.responseData.translatedText;
+      if (out && !/MYMEMORY|INVALID|QUERY LENGTH/i.test(out)) return (TRC[k] = out);
+    } catch (e) {}
+    return null;
+  }
+
+  // ---------- watch ----------
+  let wtab = 'sports';
+  function openWatch(tab) { renderWatch(); setWTab(tab || 'sports'); openPage('watch'); }
+  function setWTab(t) {
+    wtab = t; const i = ['sports', 'together', 'events'].indexOf(t); $('#wseg .ind').style.transform = `translateX(${i * 100}%)`;
+    $$('#wseg button').forEach(b => b.classList.toggle('on', b.dataset.t === t)); ['sports', 'together', 'events'].forEach(x => $('#wtab-' + x).classList.toggle('hide', x !== t));
+  }
+  $$('#wseg button').forEach(b => b.onclick = () => { V(6); setWTab(b.dataset.t); });
+  function renderWatch() {
+    const sp = $('#wtab-sports'); sp.innerHTML = '';
+    D.ROOMS.filter(r => r.live).forEach(r => { const b = document.createElement('button'); b.className = 'wcard'; b.style.setProperty('--c', r.col); b.style.setProperty('--c2', r.col2);
+      b.innerHTML = `<i class="ico">${ic(r.sicon || r.icon)}</i><div><b>${esc(r.name)}</b><small>${esc(r.desc)}<br>● ${r.online.toLocaleString()} 人が観戦中</small></div><span class="go">${ic('chev')}</span>`; b.onclick = () => openRoom(r.id); sp.appendChild(b); });
+    const au = $('#audience'); if (!au.children.length) ['tomoshibi', 'aobi', 'sakura', 'tsuki', 'wakaba', 'tomoshibi'].forEach((c, i) => { const f = F(c, i === 2 ? 58 : 46); f.style.animationDelay = -i * 0.17 + 's'; au.appendChild(f); });
+    const tr = $('#tReacts'); if (!tr.children.length) D.REACTS.forEach(r => { const b = document.createElement('button'); b.textContent = r.k; b.style.setProperty('--c', r.c); b.onclick = () => { V(12); flyer(r, $('#watch'), true); }; tr.appendChild(b); });
+    renderEvents();
+  }
+  let thT = 0;
+  $('#ytGo').onclick = () => {
+    const m = $('#ytIn').value.match(/(?:v=|youtu\.be\/|shorts\/|embed\/|live\/)([\w-]{11})/);
+    if (!m) { toast('YouTubeのURLを入れてね'); V(60); return; }
+    $('#theater').innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${m[1]}?autoplay=1&playsinline=1&rel=0" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen title="動画"></iframe>`;
+    V(20); clearInterval(thT); thT = setInterval(() => { if (Math.random() < 0.5 && $('#watch').classList.contains('on')) flyer(D.REACTS[Math.floor(Math.random() * 5)], $('#watch')); }, 1500);
+  };
+  function stopTheater() { clearInterval(thT); }
+  function nextAt(e) { const n = jst(); const t = new Date(Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate(), e.hour, e.min)); let ms = t - n; if (e.dow !== undefined) { let dd = (e.dow - n.getUTCDay() + 7) % 7; ms += dd * 864e5; if (ms < 0) ms += 7 * 864e5; } else if (ms < 0) ms += 864e5; return ms; }
+  const fmtCd = ms => { const s = Math.floor(ms / 1000), h = Math.floor(s / 3600); return h >= 24 ? `${Math.floor(h / 24)}日 ${h % 24}時間` : `${h}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}`; };
+  function renderEvents() {
+    const ev = $('#wtab-events'); ev.innerHTML = '';
+    D.EVENTS.forEach(e => { const b = document.createElement('div'); b.className = 'wcard'; b.style.setProperty('--c', e.col); b.style.setProperty('--c2', shade(e.col));
+      b.innerHTML = `<i class="ico">${ic(e.id === 'dawn' ? 'sun' : e.id === 'meteor' ? 'spark' : 'star')}</i><div><b>${e.name}</b><small>${e.when}（日本時間）<br>${e.desc}</small></div><div class="cd"><small>あと</small><b data-cd="${e.id}">--</b></div>`;
+      const go = document.createElement('button'); go.className = 'btn ghost sm'; go.style.cssText = 'position:absolute;right:14px;bottom:12px;width:auto;padding:0 14px;height:34px;font-size:12px'; go.textContent = 'いま見てみる'; go.onclick = () => runEvent(e.id); b.appendChild(go); b.style.paddingBottom = '54px';
+      ev.appendChild(b); });
+    ev.insertAdjacentHTML('beforeend', '<div class="note">' + ic('clock') + '<span>イベントは日本時間で、全員の画面で同時に始まります。アプリを開いていれば自動で見られます。</span></div>');
+    updateCountdowns();
+  }
+  function updateCountdowns() { $$('[data-cd]').forEach(b => { const e = D.EVENTS.find(x => x.id === b.dataset.cd); b.textContent = fmtCd(nextAt(e)); }); }
+  function eventCheck(d) { D.EVENTS.forEach(e => { if (d.getUTCHours() === e.hour && d.getUTCMinutes() === e.min && (e.dow === undefined || d.getUTCDay() === e.dow)) runEvent(e.id); }); }
+
+  // ---------- effects ----------
+  const fx = $('#fx'), fc = fx.getContext('2d'); let fxP = [], fxNew = [], fxRun = false;
+  function fxSize() { const d = Math.min(devicePixelRatio || 1, 2); fx.width = innerWidth * d; fx.height = innerHeight * d; fc.setTransform(d, 0, 0, d, 0, 0); }
+  function fxLoop() { if (!fxP.length) { fxRun = false; fc.clearRect(0, 0, fx.width, fx.height); return; } fxRun = true; requestAnimationFrame(fxLoop); fc.clearRect(0, 0, innerWidth, innerHeight); fc.globalCompositeOperation = 'lighter';
+    fxP = fxP.filter(p => { p.life -= 1; p.x += p.vx; p.y += p.vy; p.vy += p.g || 0; p.vx *= p.dr || 1; p.vy *= p.dr || 1; if (p.life <= 0) return false; const a = Math.min(1, p.life / p.fade);
+      if (p.k === 'm') { const g = fc.createLinearGradient(p.x, p.y, p.x - p.vx * 9, p.y - p.vy * 9); g.addColorStop(0, `rgba(255,240,200,${a})`); g.addColorStop(1, 'rgba(255,200,150,0)'); fc.strokeStyle = g; fc.lineWidth = 2.4; fc.beginPath(); fc.moveTo(p.x, p.y); fc.lineTo(p.x - p.vx * 9, p.y - p.vy * 9); fc.stroke(); }
+      else if (p.k === 'r') { if (p.life <= p.burstAt) { burst(p.x, p.y, p.col); return false; } fc.fillStyle = `rgba(255,220,160,${a})`; fc.beginPath(); fc.arc(p.x, p.y, 2.2, 0, 7); fc.fill(); }
+      else { fc.fillStyle = `rgba(${p.col},${a})`; fc.beginPath(); fc.arc(p.x, p.y, p.s, 0, 7); fc.fill(); fc.fillStyle = `rgba(${p.col},${a * 0.25})`; fc.beginPath(); fc.arc(p.x, p.y, p.s * 3, 0, 7); fc.fill(); }
+      return true; });
+    if (fxNew.length) { fxP = fxP.concat(fxNew); fxNew = []; }
+    fc.globalCompositeOperation = 'source-over'; }
+  function fxStart() { if (!fxRun) { fxSize(); fxLoop(); } }
+  const FWC = ['255,200,80', '255,111,181', '116,192,252', '177,151,252', '94,224,181', '255,255,255'];
+  function burst(x, y, col) { const n = 70; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, s = 2 + Math.random() * 2.6; fxNew.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, g: 0.035, dr: 0.985, life: 70 + Math.random() * 30, fade: 40, s: 1.8, col: Math.random() < .2 ? '255,255,255' : col }); } V(15); }
+  function runEvent(id) {
+    closeSheet(); fxSize();
+    if (id === 'meteor') { toast('流星群がはじまりました'); for (let i = 0; i < 46; i++) setTimeout(() => { fxP.push({ k: 'm', x: Math.random() * innerWidth * 1.3, y: -20, vx: -5 - Math.random() * 4, vy: 4 + Math.random() * 3, life: 90, fade: 30 }); fxStart(); }, i * 140); }
+    if (id === 'fireworks') { toast('灯の花火大会！'); for (let i = 0; i < 9; i++) setTimeout(() => { const x = innerWidth * (0.15 + Math.random() * 0.7); fxP.push({ k: 'r', x, y: innerHeight + 10, vx: (Math.random() - .5) * .6, vy: -(9 + Math.random() * 3), g: 0.12, life: 80, burstAt: 22, fade: 10, col: FWC[i % FWC.length] }); fxStart(); }, i * 650); }
+    if (id === 'dawn') { toast('いま、みんなで夜明けを見ている'); const o = document.createElement('div'); o.style.cssText = 'position:fixed;inset:0;z-index:169;pointer-events:none;background:radial-gradient(120% 70% at 50% 100%,#FFD27A 0%,rgba(255,150,120,.6) 40%,rgba(255,150,120,0) 80%);opacity:0;transition:opacity 1.4s'; document.body.appendChild(o); requestAnimationFrame(() => o.style.opacity = 1); setTimeout(() => o.style.opacity = 0, 2600); setTimeout(() => o.remove(), 4200); V([30, 60, 90]); }
+  }
+
+  // ---------- me ----------
+  function renderMe() {
+    const p = PAL[S.color];
+    $('#idcard').innerHTML = `<div class="top"><span>TOMOSHIBI ID</span><span class="chip-l">${ic('globe')}${(D.LANGS.find(l => l.id === S.lang) || {}).name || ''}</span></div>
+      <div class="mid"><i class="ava" id="idAva"></i><div style="min-width:0"><h3>${esc(S.name || 'あなた')}</h3><div class="num">${S.id}</div><div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap"><span class="chip-l">${ic('pin')}約400mにぼかし中</span></div></div></div>
+      <div class="stats"><div><b>${S.streak}</b><small>連続日数</small></div><div><b>${S.points.toLocaleString()}</b><small>ポイント</small></div><div><b>${S.lit}</b><small>灯した回数</small></div></div>`;
+    $('#idAva').appendChild(F(S.color, 62));
+    const sw = $('#meSw'); sw.innerHTML = '';
+    Object.entries(PAL).forEach(([k, q]) => { const b = document.createElement('button'); b.className = 'sw' + (k === S.color ? ' on' : ''); b.style.setProperty('--c', `radial-gradient(circle at 35% 30%, rgb(${q.core.map(x => x * 255 | 0)}), rgb(${q.mid.map(x => x * 255 | 0)}) 55%, rgb(${q.edge.map(x => x * 255 | 0)}))`); b.innerHTML = `<i></i>${q.name}`;
+      b.onclick = () => { if (S.color === k) return; S.color = k; save(); V(12); renderMe(); renderMeBits(); placeMarkers(); updateMe(); toast(`灯の色を「${q.name}」にしました`, k); }; sw.appendChild(b); });
+    const lg = $('#meLang'); lg.innerHTML = ''; D.LANGS.forEach(l => { const c = document.createElement('button'); c.className = 'chip' + (l.id === S.lang ? ' on' : ''); c.textContent = l.name; c.onclick = () => { S.lang = l.id; save(); V(8); renderMe(); }; lg.appendChild(c); });
+    $$('#meTheme .chip').forEach(c => { c.classList.toggle('on', c.dataset.v === S.theme); c.onclick = () => { S.theme = c.dataset.v; save(); V(8); applyTheme(); renderMe(); }; });
+    const P = [
+      ['pin', '#4DABF7', '位置はぼかして使う', '正確な位置は保存せず、約400mの区画に丸めて表示します。', 1],
+      ['device', '#7C5CFF', '記録はこの端末の中だけ', '呼び名・会話・ポイントは、いまはこの端末にだけ保存されます。', 1],
+      ['cloud', '#20C997', '外に送るのは最小限', '地図（Mapbox）・翻訳（MyMemory）・動画（YouTube）を使うときだけ、必要な情報を送ります。', 1],
+      ['shield', '#FF922B', '荒らしを入りにくく', '吹き出しは20文字まで。通報・ブロックはサーバー版で追加します。', 0],
+      ['users', '#F06595', 'ひとつのIDで、どの端末からも', 'スマホ・PC・タブレットから同じ灯で入れるようにするのは、サーバー版からです。', 0],
+    ];
+    $('#privacy').innerHTML = P.map(([i, c, b, s, ok]) => `<div class="li"><i class="ico" style="--c:${c}">${ic(i)}</i><div><b>${b}</b><small>${s}</small></div>${ok ? `<span class="ok">${ic('check')}</span>` : '<span class="chip-l" style="background:var(--card2);color:var(--sub);margin-left:auto;flex:none">予定</span>'}</div>`).join('');
+  }
+  $('#sosOpen').onclick = () => openSheet('sSos');
+  let resetArm = 0; $('#resetBtn').onclick = () => { if (Date.now() - resetArm < 3000) { localStorage.removeItem(KEY); location.reload(); } else { resetArm = Date.now(); toast('もう一度押すと、すべて消えます'); V(40); } };
+
+  // ---------- boot ----------
+  hydrate(); applyTheme(); splash();
+  si = 0;
+  setTimeout(() => {
+    $('#splash').classList.add('out'); setTimeout(() => $('#splash').remove(), 800);
+    if (!S.onboarded) { show('onb'); onbRender(); }
+    else if (!S.status || Date.now() - S.statusAt > 6 * 3600e3) { show('home'); enterHome(); openStatus(true); }
+    else enterHome();
+  }, 2500);
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  window.__T = { S, openRoom, openWatch, enterWorld, exitWorld, runEvent, renderMe, openPage, openSheet, show, onbRender, goCreate, openStatus, setSlide: i => { si = i; onbRender(); } };
+})();

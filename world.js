@@ -1,0 +1,428 @@
+/* ともしび — ともしびワールド (光の層)
+   A small WebGL engine: glossy lit meshes, sky, ground, fog, blob shadows,
+   live procedural flames, glitter. Navigation is app-like: drag to look around,
+   pinch to zoom, tap a plaza to fly there. Labels are crisp HTML. */
+(function (G) {
+  'use strict';
+  // ---------- math (column-major) ----------
+  const V3 = {
+    sub: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]],
+    add: (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]],
+    mul: (a, s) => [a[0] * s, a[1] * s, a[2] * s],
+    dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
+    cross: (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]],
+    norm: a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; },
+    lerp: (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t],
+  };
+  const M4 = {
+    mul(a, b) { const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + r] * b[c * 4 + k]; o[c * 4 + r] = s; } return o; },
+    persp(fov, asp, n, f) { const t = 1 / Math.tan(fov / 2), nf = 1 / (n - f); return new Float32Array([t / asp, 0, 0, 0, 0, t, 0, 0, 0, 0, (f + n) * nf, -1, 0, 0, 2 * f * n * nf, 0]); },
+    lookAt(e, c, u) { const z = V3.norm(V3.sub(e, c)), x = V3.norm(V3.cross(u, z)), y = V3.cross(z, x); return new Float32Array([x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -V3.dot(x, e), -V3.dot(y, e), -V3.dot(z, e), 1]); },
+    compose(p, s, r) { // T * Ry * Rx * Rz * S
+      const [rx, ry, rz] = r || [0, 0, 0];
+      const cx = Math.cos(rx), sx = Math.sin(rx), cy = Math.cos(ry), sy = Math.sin(ry), cz = Math.cos(rz), sz = Math.sin(rz);
+      // R = Ry*Rx*Rz
+      const m00 = cy * cz + sy * sx * sz, m01 = -cy * sz + sy * sx * cz, m02 = sy * cx;
+      const m10 = cx * sz, m11 = cx * cz, m12 = -sx;
+      const m20 = -sy * cz + cy * sx * sz, m21 = sy * sz + cy * sx * cz, m22 = cy * cx;
+      return new Float32Array([m00 * s[0], m10 * s[0], m20 * s[0], 0, m01 * s[1], m11 * s[1], m21 * s[1], 0, m02 * s[2], m12 * s[2], m22 * s[2], 0, p[0], p[1], p[2], 1]);
+    },
+    inv(m) { const a = m, o = new Float32Array(16);
+      const b00 = a[0] * a[5] - a[1] * a[4], b01 = a[0] * a[6] - a[2] * a[4], b02 = a[0] * a[7] - a[3] * a[4], b03 = a[1] * a[6] - a[2] * a[5], b04 = a[1] * a[7] - a[3] * a[5], b05 = a[2] * a[7] - a[3] * a[6], b06 = a[8] * a[13] - a[9] * a[12], b07 = a[8] * a[14] - a[10] * a[12], b08 = a[8] * a[15] - a[11] * a[12], b09 = a[9] * a[14] - a[10] * a[13], b10 = a[9] * a[15] - a[11] * a[13], b11 = a[10] * a[15] - a[11] * a[14];
+      let d = b00 * b11 - b01 * b10 + b02 * b09 + b03 * b08 - b04 * b07 + b05 * b06; if (!d) return o; d = 1 / d;
+      o[0] = (a[5] * b11 - a[6] * b10 + a[7] * b09) * d; o[1] = (a[2] * b10 - a[1] * b11 - a[3] * b09) * d; o[2] = (a[13] * b05 - a[14] * b04 + a[15] * b03) * d; o[3] = (a[10] * b04 - a[9] * b05 - a[11] * b03) * d;
+      o[4] = (a[6] * b08 - a[4] * b11 - a[7] * b07) * d; o[5] = (a[0] * b11 - a[2] * b08 + a[3] * b07) * d; o[6] = (a[14] * b02 - a[12] * b05 - a[15] * b01) * d; o[7] = (a[8] * b05 - a[10] * b02 + a[11] * b01) * d;
+      o[8] = (a[4] * b10 - a[5] * b08 + a[7] * b06) * d; o[9] = (a[1] * b08 - a[0] * b10 - a[3] * b06) * d; o[10] = (a[12] * b04 - a[13] * b02 + a[15] * b00) * d; o[11] = (a[9] * b02 - a[8] * b04 - a[11] * b00) * d;
+      o[12] = (a[5] * b07 - a[4] * b09 - a[6] * b06) * d; o[13] = (a[0] * b09 - a[1] * b07 + a[2] * b06) * d; o[14] = (a[13] * b01 - a[12] * b03 - a[14] * b00) * d; o[15] = (a[8] * b03 - a[9] * b01 + a[10] * b00) * d; return o; },
+    xf(m, v) { const x = v[0], y = v[1], z = v[2]; return [m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14], m[3] * x + m[7] * y + m[11] * z + m[15]]; },
+  };
+  const hex = h => { const n = parseInt(h.slice(1), 16); return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; };
+  const rnd = (s => () => (s = (s * 16807) % 2147483647) / 2147483647)(1234567);
+
+  // ---------- geometry ----------
+  function lathe(prof, seg = 32) {
+    const n = prof.length, P = [], N = [], I = [];
+    const nrm = []; // per profile point normal in (r,y)
+    for (let i = 0; i < n; i++) {
+      const a = prof[Math.max(0, i - 1)], b = prof[Math.min(n - 1, i + 1)];
+      let dr = b[0] - a[0], dy = b[1] - a[1]; const l = Math.hypot(dr, dy) || 1; nrm.push([dy / l, -dr / l]);
+    }
+    for (let i = 0; i < n; i++) for (let j = 0; j <= seg; j++) {
+      const t = j / seg * Math.PI * 2, c = Math.cos(t), s = Math.sin(t), [r, y] = prof[i], [nr, ny] = nrm[i];
+      P.push(r * c, y, r * s); N.push(nr * c, ny, nr * s);
+    }
+    for (let i = 0; i < n - 1; i++) for (let j = 0; j < seg; j++) { const a = i * (seg + 1) + j, b = a + seg + 1; I.push(a, b, a + 1, b, b + 1, a + 1); }
+    return { P, N, I };
+  }
+  const sphereProf = (k = 18) => Array.from({ length: k + 1 }, (_, i) => { const t = i / k * Math.PI; return [Math.sin(t), -Math.cos(t)]; });
+  function torus(R, r, seg = 48, side = 14) {
+    const P = [], N = [], I = [];
+    for (let i = 0; i <= seg; i++) { const u = i / seg * Math.PI * 2, cu = Math.cos(u), su = Math.sin(u);
+      for (let j = 0; j <= side; j++) { const v = j / side * Math.PI * 2, cv = Math.cos(v), sv = Math.sin(v);
+        P.push((R + r * cv) * cu, r * sv, (R + r * cv) * su); N.push(cv * cu, sv, cv * su); } }
+    for (let i = 0; i < seg; i++) for (let j = 0; j < side; j++) { const a = i * (side + 1) + j, b = a + side + 1; I.push(a, b, a + 1, b, b + 1, a + 1); }
+    return { P, N, I };
+  }
+  function box() {
+    const P = [], N = [], I = []; const f = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+    f.forEach((n, k) => { const u = n[1] ? [1, 0, 0] : [0, 1, 0], v = V3.cross(n, u), b = P.length / 3;
+      [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([a, c]) => { P.push(n[0] + u[0] * a + v[0] * c, n[1] + u[1] * a + v[1] * c, n[2] + u[2] * a + v[2] * c); N.push(...n); });
+      I.push(b, b + 1, b + 2, b, b + 2, b + 3); });
+    return { P, N, I };
+  }
+
+  // ---------- shaders ----------
+  const MESH_VS = `attribute vec3 aP;attribute vec3 aN;uniform mat4 uVP,uM;uniform vec3 uNS;varying vec3 vW,vN;
+void main(){vec4 w=uM*vec4(aP,1.0);vW=w.xyz;vN=(uM*vec4(aN*uNS,0.0)).xyz;gl_Position=uVP*w;}`;
+  const MESH_FS = `precision mediump float;varying vec3 vW,vN;
+uniform vec3 uCol,uEm,uCam,uSun,uSunC,uSky,uGnd,uFog;uniform float uSpec,uShin,uRim,uAlpha,uFogN,uFogF;
+void main(){vec3 N=normalize(vN);vec3 V=normalize(uCam-vW);if(dot(N,V)<0.0)N=-N;vec3 L=normalize(uSun);
+float w=max((dot(N,L)+0.35)/1.35,0.0);vec3 hemi=mix(uGnd,uSky,N.y*0.5+0.5);
+vec3 c=uCol*(hemi*0.72+uSunC*w*0.55);vec3 H=normalize(L+V);
+c+=uSunC*pow(max(dot(N,H),0.0),uShin)*uSpec;float f=pow(1.0-max(dot(N,V),0.0),3.0);
+c+=f*uRim*mix(uSky,vec3(1.0),0.6);c*=mix(0.8,1.0,smoothstep(0.0,5.0,vW.y));c+=uEm;
+c=mix(c,uFog,smoothstep(uFogN,uFogF,length(uCam-vW)));gl_FragColor=vec4(c,clamp(uAlpha+f*(1.0-uAlpha)*0.75,0.0,1.0));}`;
+  const FS_VS = `attribute vec2 p;varying vec2 vS;void main(){vS=p;gl_Position=vec4(p,0.9999,1.0);}`;
+  const SKY_FS = `#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 vS;uniform mat4 uIVP;uniform vec3 uCam,uTop,uHor,uSun,uSunG;uniform float uStars,uTime;
+float h3(vec3 p){p=fract(p*0.3183099+0.1);p*=17.0;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+void main(){vec4 a=uIVP*vec4(vS,1.0,1.0);vec3 d=normalize(a.xyz/a.w-uCam);
+float t=smoothstep(-0.02,0.55,d.y);vec3 c=mix(uHor,uTop,pow(t,0.8));
+float s=max(dot(d,normalize(uSun)),0.0);c+=uSunG*(pow(s,8.0)*0.35+pow(s,400.0)*1.2);
+if(uStars>0.0){vec3 q=d*180.0;vec3 i=floor(q);float r=h3(i);if(r>0.985){vec3 f=fract(q)-0.5;float st=1.0-smoothstep(0.0,0.16,length(f));c+=vec3(st*uStars*(0.6+0.4*sin(uTime*3.0+r*90.0)))*smoothstep(0.0,0.2,d.y);}}
+gl_FragColor=vec4(c,1.0);}`;
+  const GROUND_VS = `attribute vec3 aP;uniform mat4 uVP;uniform vec3 uOff;varying vec3 vW;void main(){vW=aP+uOff;gl_Position=uVP*vec4(vW,1.0);}`;
+  const GROUND_FS = `#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec3 vW;uniform vec3 uGc,uLine,uGlow,uFog,uCam;uniform float uFogN,uFogF;
+void main(){float dist=length(uCam-vW);vec2 g=abs(fract(vW.xz/10.0)-0.5);float ln=(1.0-smoothstep(0.0,0.03,0.5-max(g.x,g.y)));
+ln*=1.0-smoothstep(30.0,160.0,dist);float r=length(vW.xz);vec3 c=mix(uGc,uLine,ln*0.7);
+c=mix(c,uGlow,exp(-r/40.0)*0.45);float rings=smoothstep(0.08,0.0,abs(fract(r/12.0)-0.5)-0.44)*exp(-r/90.0)*0.35;c=mix(c,uLine,rings);
+c=mix(c,uFog,smoothstep(uFogN,uFogF,dist));gl_FragColor=vec4(c,1.0);}`;
+  const BB_VS = `attribute vec2 aQ;uniform mat4 uVP;uniform vec3 uC,uR,uU;uniform vec2 uS;varying vec2 vUv;
+void main(){vUv=aQ*0.5+0.5;vec3 p=uC+uR*aQ.x*uS.x*0.5+uU*vUv.y*uS.y;gl_Position=uVP*vec4(p,1.0);}`;
+  const GLOW_FS = `precision mediump float;varying vec2 vUv;uniform vec3 uCol;uniform float uA;
+void main(){vec2 q=vUv-vec2(0.5);float r=length(q)*2.0;float a=exp(-r*r*4.0)*uA*(1.0-smoothstep(0.8,1.0,r));gl_FragColor=vec4(uCol*a,0.0);}`;
+  const SHADOW_FS = `precision mediump float;varying vec2 vUv;uniform float uA;uniform vec3 uCol;
+void main(){float r=length(vUv-vec2(0.5))*2.0;float a=pow(max(1.0-r,0.0),2.0)*uA;gl_FragColor=vec4(uCol*a,a);}`;
+  const PT_VS = `attribute vec3 aP;attribute vec4 aC;uniform mat4 uVP;uniform vec3 uCam;uniform float uTime,uPx;varying vec4 vC;
+void main(){vec3 p=aP;p.y=mod(aP.y+uTime*(0.6+aC.a*1.2),90.0);p.x+=sin(uTime*0.4+aC.a*20.0)*1.5;
+float tw=0.5+0.5*sin(uTime*(2.0+aC.a*3.0)+aC.a*40.0);vC=vec4(aC.rgb,tw);gl_Position=uVP*vec4(p,1.0);
+gl_PointSize=clamp(uPx*(0.6+aC.a)*(1.2+tw)/gl_Position.w,1.0,40.0);}`;
+  const PT_FS = `precision mediump float;varying vec4 vC;void main(){vec2 d=abs(gl_PointCoord-0.5);
+float core=1.0-smoothstep(0.0,0.22,length(d));float cross=(1.0-smoothstep(0.0,0.05,min(d.x,d.y)))*(1.0-smoothstep(0.1,0.5,max(d.x,d.y)));
+float a=max(core,cross*vC.a)*(0.45+0.55*vC.a);gl_FragColor=vec4(vC.rgb*a,0.0);}`;
+
+  // ---------- engine ----------
+  let gl, cv, labels, W = 0, H = 0, DPR = 1, running = false, raf = 0, t0 = 0, last = 0;
+  const P = {}; let meshes = {}, quad, bbq, ground, ptsBuf, ptsN = 0, extIdx;
+  const cam = { yaw: 0.5, pitch: 0.4, dist: 140, tgt: [0, 14, 0] }, goal = { yaw: 0.5, pitch: 0.4, dist: 140, tgt: [0, 14, 0] };
+  let VP, IVP, camPos = [0, 0, 0], idle = 0, theme = 'day', TH = null, auto = true;
+  const objs = [], flames = [], glows = [], shadows = [], spinners = [];
+  const listeners = {};
+  const emit = (e, d) => (listeners[e] || []).forEach(f => f(d));
+
+  function prog(vs, fs) {
+    const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o) + '\n' + s.slice(0, 200)); return o; };
+    const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+    const u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(p, i); u[a.name] = gl.getUniformLocation(p, a.name); }
+    const at = {}, m = gl.getProgramParameter(p, gl.ACTIVE_ATTRIBUTES); for (let i = 0; i < m; i++) { const a = gl.getActiveAttrib(p, i); at[a.name] = gl.getAttribLocation(p, a.name); }
+    return { p, u, a: at };
+  }
+  function mesh(g) {
+    const vb = gl.createBuffer(), ib = gl.createBuffer(), n = g.P.length / 3, d = new Float32Array(n * 6);
+    for (let i = 0; i < n; i++) { d.set(g.P.slice(i * 3, i * 3 + 3), i * 6); d.set(g.N.slice(i * 3, i * 3 + 3), i * 6 + 3); }
+    gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, d, gl.STATIC_DRAW);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(g.I), gl.STATIC_DRAW);
+    return { vb, ib, c: g.I.length };
+  }
+
+  // scene object helpers
+  function add(m, o) { const x = Object.assign({ m, p: [0, 0, 0], s: [1, 1, 1], r: [0, 0, 0], col: '#ffffff', em: 0, spec: 0.45, shin: 40, rim: 0.35, a: 1 }, o); x.c = hex(x.col); objs.push(x); return x; }
+
+  // ---------- districts / content ----------
+  const PAST = { pink: '#FF8FC8', mint: '#5EE0B5', sky: '#74C0FC', lemon: '#FFD43B', lav: '#B197FC', peach: '#FFA94D', rose: '#FF6B9A', blue: '#5C7CFA' };
+  const DISTRICTS = [
+    { id: 'yofukashi', name: '夜ふかし広場', sub: '眠れない夜の、ゆるい雑談', col: PAST.lav, kind: 'dome', go: { t: 'room', id: 'yofukashi' } },
+    { id: 'stadium', name: 'スタジアム', sub: 'スポーツをみんなで観戦', col: PAST.mint, kind: 'stadium', go: { t: 'watch', tab: 'sports' } },
+    { id: 'theater', name: 'シアター', sub: '動画をいっしょに見る', col: PAST.sky, kind: 'theater', go: { t: 'watch', tab: 'together' } },
+    { id: 'world', name: '世界の窓', sub: '自動翻訳で世界とつながる', col: PAST.blue, kind: 'globe', go: { t: 'room', id: 'world' } },
+    { id: 'study', name: '学びの塔', sub: '勉強・受験・資格', col: PAST.peach, kind: 'tower', go: { t: 'room', id: 'study' } },
+    { id: 'run', name: 'ランナーズ', sub: '走った距離で街どうし勝負', col: PAST.rose, kind: 'track', go: { t: 'room', id: 'run' } },
+    { id: 'night', name: '夜勤ラウンジ', sub: '夜に働く人たちの休憩所', col: PAST.lemon, kind: 'lounge', go: { t: 'room', id: 'nightshift' } },
+    { id: 'oshi', name: '推し活ステージ', sub: '好きを語りあう', col: PAST.pink, kind: 'stage', go: { t: 'room', id: 'oshi' } },
+  ];
+  const STATUSES = ['夜勤明けのコーヒー', '眠れない', '看病の夜', 'テスト勉強', '朝ラン5km', '推しの配信待ち', '帰り道', '夜泣き対応中', '論文あと少し', '星を見てる', 'Night shift done', '시험 공부 중', 'No puedo dormir', '在加班'];
+  const FC = ['tomoshibi', 'tomoshibi', 'aobi', 'sakura', 'tsuki', 'wakaba'];
+
+  function build() {
+    const sph = mesh(lathe(sphereProf(20), 32));
+    const isl = mesh(lathe([[0, -1], [0.18, -0.86], [0.42, -0.55], [0.7, -0.24], [0.9, -0.06], [0.985, -0.01], [1, 0.03], [0.99, 0.07], [0.95, 0.09], [0, 0.1]], 40));
+    const cyl = mesh(lathe([[0, -0.5], [0.94, -0.5], [1, -0.44], [1, 0.44], [0.94, 0.5], [0, 0.5]], 32));
+    const tile = mesh(lathe([[0, 0], [0.88, 0], [1, 0.15], [1, 0.75], [0.86, 1], [0, 1]], 20));
+    const cone = mesh(lathe([[0, 0], [1, 0], [0, 1]], 28));
+    const dia = mesh(lathe([[0, -1], [0.7, 0], [0, 0.8]], 6));
+    const tor = mesh(torus(1, 0.06, 72, 10)), torT = mesh(torus(1, 0.22, 48, 14)), bx = mesh(box());
+    meshes = { sph, isl, cyl, tile, cone, dia, tor, torT, bx };
+    objs.length = flames.length = glows.length = shadows.length = spinners.length = 0;
+
+    // --- central hub ---
+    add(isl, { p: [0, 10, 0], s: [17, 8, 17], col: '#FFFFFF', spec: 0.25 });
+    add(torT, { p: [0, 11.6, 0], s: [16.6, 3, 16.6], col: '#C9BCFF', spec: 0.8, shin: 60, em: 0.06 });
+    add(cyl, { p: [0, 15.5, 0], s: [2.4, 9, 2.4], col: '#F3F0FF' });
+    add(cyl, { p: [0, 12.2, 0], s: [5.5, 1.2, 5.5], col: '#FFFFFF' });
+    add(torT, { p: [0, 20, 0], s: [3.6, 2, 3.6], col: '#FFD43B', em: 0.12, spec: 0.9, shin: 80 });
+    flames.push({ p: [0, 21.5, 0], w: 11, h: 13.75, col: 'tomoshibi', face: 1, seed: 1.3, speed: 0.55, a: 1, hub: 1 });
+    glows.push({ p: [0, 19, 0], s: 42, col: hex('#FFB347'), a: 0.85 });
+    const orb = add(sph, { p: [0, 29, 0], s: [9.5, 9.5, 9.5], col: '#DDE7FF', a: 0.12, spec: 1.4, shin: 120, rim: 1.1, glass: 1 });
+    add(dia, { p: [0, 44, 0], s: [2.2, 3, 2.2], col: '#FFE066', em: 0.25, spec: 1, shin: 90, spin: 0.8 });
+    glows.push({ p: [0, 41.5, 0], s: 12, col: hex('#FFE066'), a: 0.5 });
+    [[13, '#FF8FC8', [0.35, 0, 0.2], 0.25], [15.2, '#5EE0B5', [-0.3, 0, 0.4], -0.18], [17.4, '#74C0FC', [0.15, 0, -0.45], 0.12]].forEach(([R, c, r, sp], i) => {
+      const ring = add(tor, { p: [0, 29, 0], s: [R, R, R], r, col: c, em: 0.35, spec: 0.9, shin: 70 }); spinners.push({ o: ring, sp, axis: 1 });
+      const sat = add(sph, { p: [0, 29, 0], s: [0.9, 0.9, 0.9], col: c, em: 0.3, spec: 1 }); spinners.push({ o: sat, orbit: { R, tilt: r, sp: sp * 3, ph: i * 2 } });
+    });
+    shadows.push({ p: [0, 0.05, 0], s: 46, a: 0.16 });
+
+    // --- community tile rings ---
+    const RC = Object.values(PAST);
+    [[27, 34, 3], [31.5, 40, 3.6], [36, 46, 4.2]].forEach(([R, n, y], k) => {
+      for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + k * 0.07;
+        const o = add(tile, { p: [Math.sin(a) * R, y, Math.cos(a) * R], s: [1.25, 0.9 + (i * 7 % 5) * 0.12, 1.25], r: [0, -a, 0], col: RC[(i + k * 3) % RC.length], spec: 0.7, shin: 60, em: 0.05 });
+        o.wave = { base: y, ph: a * 3 + k };
+      }
+    });
+    shadows.push({ p: [0, 0.04, 0], s: 92, a: 0.06 });
+
+    // --- districts ---
+    DISTRICTS.forEach((d, i) => {
+      const a = i / DISTRICTS.length * Math.PI * 2 + 0.2, R = 68, y = 11 + (i % 3) * 3.2;
+      d.pos = [Math.sin(a) * R, y, Math.cos(a) * R]; d.ang = a; d.bob = i * 0.9;
+      const grp = [];
+      const g = o => { const x = add(o.m, o); x.rel = [x.p[0], x.p[1], x.p[2]]; x.grp = d; grp.push(x); return x; };
+      g({ m: isl, p: [0, 0, 0], s: [9, 8, 9], col: '#FFFFFF', spec: 0.25 });
+      g({ m: torT, p: [0, 0.6, 0], s: [8.8, 1.2, 8.8], col: d.col, em: 0.1, spec: 0.9 });
+      const c = d.col;
+      if (d.kind === 'dome') { g({ m: sph, p: [0, 0.8, 0], s: [4.6, 4.2, 4.6], col: c, spec: 0.9, shin: 70 }); g({ m: sph, p: [3.5, 9.5, -1], s: [1.4, 1.4, 1.4], col: '#FFE066', em: 0.45 }); g({ m: cyl, p: [0, 5.4, 0], s: [0.5, 1.2, 0.5], col: '#FFFFFF' }); }
+      if (d.kind === 'stadium') { g({ m: cyl, p: [0, 1.1, 0], s: [5.6, 0.5, 5.6], col: '#40C98A' }); g({ m: torT, p: [0, 2.2, 0], s: [6.2, 6, 6.2], col: '#FFFFFF', spec: 0.6 }); for (let k = 0; k < 4; k++) { const b = k * Math.PI / 2 + 0.78; g({ m: cyl, p: [Math.sin(b) * 6.6, 5, Math.cos(b) * 6.6], s: [0.25, 8, 0.25], col: '#E9E4FF' }); g({ m: sph, p: [Math.sin(b) * 6.6, 9.2, Math.cos(b) * 6.6], s: [0.7, 0.7, 0.7], col: '#FFFFFF', em: 0.7 }); } }
+      if (d.kind === 'theater') { g({ m: cyl, p: [0, 1.2, 0], s: [6, 0.8, 6], col: '#E7F5FF' }); g({ m: bx, p: [0, 6.2, -1.5], s: [5.6, 3.2, 0.3], col: '#1C2A55', spec: 1.2, shin: 90 }); g({ m: bx, p: [0, 6.2, -1.25], s: [5.1, 2.8, 0.06], col: '#74C0FC', em: 0.55 }); g({ m: cyl, p: [0, 2.6, -1.5], s: [0.5, 2.4, 0.5], col: '#FFFFFF' }); }
+      if (d.kind === 'globe') { g({ m: sph, p: [0, 5.6, 0], s: [4.2, 4.2, 4.2], col: '#4DABF7', spec: 1, shin: 80 }); g({ m: tor, p: [0, 5.6, 0], s: [5.2, 5.2, 5.2], r: [0.4, 0, 0.2], col: '#FFFFFF', em: 0.4 }); g({ m: tor, p: [0, 5.6, 0], s: [5.8, 5.8, 5.8], r: [-0.5, 0, -0.3], col: '#FFD43B', em: 0.4 }); g({ m: cyl, p: [0, 1.4, 0], s: [1.2, 1.4, 1.2], col: '#FFFFFF' }); }
+      if (d.kind === 'tower') { g({ m: cyl, p: [0, 2.4, 0], s: [3.6, 3.2, 3.6], col: '#FFFFFF' }); g({ m: cyl, p: [0, 5.6, 0], s: [2.8, 3.2, 2.8], col: c }); g({ m: cyl, p: [0, 8.6, 0], s: [2.1, 2.8, 2.1], col: '#FFFFFF' }); g({ m: cone, p: [0, 10, 0], s: [2.7, 3.4, 2.7], col: c, spec: 0.8 }); }
+      if (d.kind === 'track') { g({ m: torT, p: [0, 1.1, 0], s: [5.6, 1.5, 5.6], col: c, spec: 0.6 }); g({ m: cyl, p: [0, 0.9, 0], s: [4.6, 0.3, 4.6], col: '#5EE0B5' }); g({ m: cyl, p: [0, 3.5, 0], s: [0.3, 5, 0.3], col: '#FFFFFF' }); g({ m: cone, p: [0, 6, 0], s: [1.3, 1.6, 1.3], r: [0, 0, 0], col: '#FFD43B', em: 0.3 }); }
+      if (d.kind === 'lounge') { g({ m: cyl, p: [0, 3, 0], s: [4, 4.4, 4], col: '#FFFFFF' }); g({ m: sph, p: [0, 5.2, 0], s: [4.1, 2.8, 4.1], col: c, spec: 1, shin: 70 }); g({ m: torT, p: [0, 3.2, 0], s: [4.15, 2, 4.15], col: '#FFF3BF', em: 0.6 }); }
+      if (d.kind === 'stage') { g({ m: cyl, p: [0, 1.3, 0], s: [5, 1, 5], col: c }); for (let k = 0; k < 3; k++) g({ m: dia, p: [(k - 1) * 3.2, 6 + (k % 2) * 1.5, 0], s: [0.9, 1.3, 0.9], col: ['#FFE066', '#FFFFFF', '#FF8FC8'][k], em: 0.45, spin: 1.2 + k * .3 }); }
+      d.grp = grp;
+      glows.push({ grp: d, rel: [0, 3, 0], s: 26, col: hex(c), a: 0.35 });
+      shadows.push({ grp: d, rel: [0, 0, 0], s: 22, a: 0.13, ground: 1 });
+    });
+
+    // --- clouds ---
+    for (let i = 0; i < 18; i++) { const a = rnd() * Math.PI * 2, R = 230 + rnd() * 140, y = 22 + rnd() * 70, cx = Math.sin(a) * R, cz = Math.cos(a) * R, sc = 0.8 + rnd() * 1.4;
+      for (let k = 0; k < 6; k++) { const r = (2.4 + rnd() * 3.4) * sc; add(sph, { p: [cx + (k - 2.5) * 3.1 * sc, y + rnd() * 2.2 * sc, cz + (rnd() - 0.5) * 4 * sc], s: [r, r * 0.82, r], col: '#FFFFFF', spec: 0.05, rim: 0.5, em: 0.06, cloud: 1 }); } }
+    // --- far planets ---
+    [[-260, 120, -320, 42, '#FFC9E3'], [300, 90, -260, 28, '#C5F6FA'], [60, 180, 380, 36, '#E5DBFF']].forEach(([x, y, z, r, c]) => { add(sph, { p: [x, y, z], s: [r, r, r], col: c, em: 0.15, far: 1 }); add(torT, { p: [x, y, z], s: [r * 1.7, r * 0.5, r * 1.7], r: [0.35, 0, 0.25], col: '#FFFFFF', em: 0.3, far: 1 }); });
+
+    // --- avatars ---
+    for (let i = 0; i < 30; i++) {
+      const d = DISTRICTS[i % DISTRICTS.length], near = i < 16;
+      const a = (near ? d.ang + (rnd() - 0.5) * 0.18 : rnd() * Math.PI * 2), R = near ? 68 + (rnd() - 0.5) * 22 : 22 + rnd() * 30;
+      flames.push({ p: [Math.sin(a) * R, near ? d.pos[1] + 5 + rnd() * 9 : 8 + rnd() * 14, Math.cos(a) * R], w: 3.2, h: 4, col: FC[i % FC.length], face: 1, seed: rnd() * 9, speed: 0.6 + rnd() * 0.4, a: 1, bob: rnd() * 6, label: STATUSES[i % STATUSES.length], av: 1 });
+    }
+    // glitter
+    const pts = [], cols = ['#FFD43B', '#FF6FB5', '#FFFFFF', '#74C0FC', '#FFA94D', '#B197FC'];
+    for (let i = 0; i < 520; i++) { const a = rnd() * Math.PI * 2, R = 10 + Math.sqrt(rnd()) * 190; const c = hex(cols[i % cols.length]); pts.push(Math.sin(a) * R, rnd() * 90, Math.cos(a) * R, c[0], c[1], c[2], rnd()); }
+    ptsN = pts.length / 7; ptsBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, ptsBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(pts), gl.STATIC_DRAW);
+    // me
+    me = { p: [0, 9, 44], w: 4.4, h: 5.5, col: 'tomoshibi', face: 1, seed: 7.7, speed: 0.6, a: 1, bob: 0, label: 'あなた', me: 1, av: 1 };
+    flames.push(me);
+  }
+  let me = null;
+
+  const THEMES = {
+    day: { top: '#4C8DFF', hor: '#E9E3FF', gc: '#F3EFFF', line: '#C9BDFF', glow: '#FFF1D6', sun: [0.45, 0.75, 0.35], sunC: [1, 0.97, 0.93], sky: [0.9, 0.93, 1.0], gnd: [0.98, 0.92, 0.96], sunG: [1, 0.95, 0.8], stars: 0, em: 0.03, fogN: 230, fogF: 640 },
+    dusk: { top: '#5B54C8', hor: '#FFB8A8', gc: '#FCEEF2', line: '#F1C2D6', glow: '#FFE0C2', sun: [-0.6, 0.18, -0.5], sunC: [1, 0.78, 0.66], sky: [0.75, 0.72, 0.98], gnd: [1, 0.86, 0.84], sunG: [1, 0.62, 0.45], stars: 0.25, em: 0.04, fogN: 120, fogF: 400 },
+    night: { top: '#0B0A2A', hor: '#3A2A78', gc: '#1A1740', line: '#5A49D6', glow: '#4B2E7A', sun: [0.3, 0.6, -0.5], sunC: [0.55, 0.6, 1.0], sky: [0.32, 0.3, 0.62], gnd: [0.16, 0.12, 0.3], sunG: [0.55, 0.6, 1.0], stars: 1, em: 0.1, fogN: 110, fogF: 380 },
+  };
+  function setTheme(m) { theme = m; const t = THEMES[m]; TH = Object.assign({}, t, { topC: hex(t.top), horC: hex(t.hor), gcC: hex(t.gc), lineC: hex(t.line), glowC: hex(t.glow) }); if (labels) labels.dataset.theme = m; }
+
+  // ---------- labels ----------
+  const LB = [];
+  function makeLabels() {
+    labels.innerHTML = '';
+    LB.length = 0;
+    DISTRICTS.forEach(d => { const e = document.createElement('button'); e.className = 'wl wl-d'; e.style.setProperty('--c', d.col);
+      e.innerHTML = `<b>${d.name}</b><span><i></i>${(d.count || 0).toLocaleString()} 人</span>`; e.onclick = ev => { ev.stopPropagation(); flyTo(d.id); };
+      labels.appendChild(e); LB.push({ e, d, off: 15, kind: 'd' }); });
+    flames.filter(f => f.av).forEach(f => { const e = document.createElement('div'); e.className = 'wl wl-a' + (f.me ? ' me' : ''); e.textContent = f.label; labels.appendChild(e); LB.push({ e, f, kind: 'a' }); });
+  }
+
+  // ---------- input ----------
+  const ptrs = new Map(); let downAt = 0, downPos = null, moved = 0, pinch0 = 0;
+  function bindInput() {
+    cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]); downAt = performance.now(); downPos = [e.clientX, e.clientY]; moved = 0; auto = false; idle = 0;
+      if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch0 = Math.hypot(a[0] - b[0], a[1] - b[1]); } });
+    cv.addEventListener('pointermove', e => { if (!ptrs.has(e.pointerId)) return; const pr = ptrs.get(e.pointerId); const dx = e.clientX - pr[0], dy = e.clientY - pr[1]; ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+      moved += Math.abs(dx) + Math.abs(dy);
+      if (ptrs.size === 1) { goal.yaw -= dx * 0.006; goal.pitch = Math.max(0.06, Math.min(1.25, goal.pitch + dy * 0.004)); }
+      else if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; const d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch0) goal.dist = Math.max(16, Math.min(320, goal.dist * pinch0 / d)); pinch0 = d; } });
+    const up = e => { if (!ptrs.has(e.pointerId)) return; ptrs.delete(e.pointerId); pinch0 = 0;
+      if (performance.now() - downAt < 300 && moved < 10 && ptrs.size === 0) pick(e.clientX, e.clientY); };
+    cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+    cv.addEventListener('wheel', e => { e.preventDefault(); goal.dist = Math.max(16, Math.min(320, goal.dist * (1 + e.deltaY * 0.001))); }, { passive: false });
+  }
+  function pick(x, y) {
+    const r = cv.getBoundingClientRect(), nx = (x - r.left) / r.width * 2 - 1, ny = -((y - r.top) / r.height * 2 - 1);
+    const a = M4.xf(IVP, [nx, ny, 1]), p = [a[0] / a[3], a[1] / a[3], a[2] / a[3]], dir = V3.norm(V3.sub(p, camPos));
+    let best = null, bt = 1e9;
+    DISTRICTS.forEach(d => { const c = V3.add(d.cur || d.pos, [0, 3, 0]), oc = V3.sub(camPos, c), b = V3.dot(oc, dir), cc = V3.dot(oc, oc) - 12 * 12, h = b * b - cc; if (h > 0) { const t = -b - Math.sqrt(h); if (t > 0 && t < bt) { bt = t; best = d; } } });
+    if (best) flyTo(best.id); else { const c = [0, 26, 0], oc = V3.sub(camPos, c), b = V3.dot(oc, dir), h = b * b - (V3.dot(oc, oc) - 18 * 18); if (h > 0) emit('hub'); }
+  }
+  function flyTo(id) {
+    const d = DISTRICTS.find(x => x.id === id); if (!d) return;
+    auto = false; goal.tgt = V3.add(d.pos, [0, 6, 0]); goal.dist = 52; goal.pitch = 0.3; let yw = d.ang; while (yw - cam.yaw > Math.PI) yw -= Math.PI * 2; while (yw - cam.yaw < -Math.PI) yw += Math.PI * 2; goal.yaw = yw;
+    emit('district', d);
+  }
+  function overview() { auto = true; goal.tgt = [0, 18, 0]; goal.dist = 140; goal.pitch = 0.4; emit('overview'); }
+
+  // ---------- render ----------
+  function resize() { DPR = Math.min(G.devicePixelRatio || 1, 2); const r = cv.getBoundingClientRect(); W = r.width; H = r.height; cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR); }
+  function frame(now) {
+    if (!running) return; raf = requestAnimationFrame(frame);
+    const t = (now - t0) / 1000, dt = Math.min(0.05, (now - last) / 1000 || 0.016); last = now;
+    if (cv.width !== Math.round(cv.getBoundingClientRect().width * DPR)) resize();
+    idle += dt; if (auto) goal.yaw += dt * 0.05;
+    const k = 1 - Math.exp(-dt * 3.2);
+    cam.yaw += (goal.yaw - cam.yaw) * k; cam.pitch += (goal.pitch - cam.pitch) * k; cam.dist += (goal.dist - cam.dist) * k; cam.tgt = V3.lerp(cam.tgt, goal.tgt, k);
+    const cp = Math.cos(cam.pitch);
+    camPos = V3.add(cam.tgt, [Math.sin(cam.yaw) * cp * cam.dist, Math.sin(cam.pitch) * cam.dist, Math.cos(cam.yaw) * cp * cam.dist]);
+    if (camPos[1] < 2) camPos[1] = 2;
+    const proj = M4.persp(W < H ? 1.2 : 0.85, W / H, 0.5, 1400), view = M4.lookAt(camPos, cam.tgt, [0, 1, 0]);
+    VP = M4.mul(proj, view); IVP = M4.inv(VP);
+    const right = V3.norm([view[0], view[4], view[8]]), rightH = V3.norm([right[0], 0, right[2]]);
+
+    // animate
+    DISTRICTS.forEach(d => { d.cur = [d.pos[0], d.pos[1] + Math.sin(t * 0.7 + d.bob) * 0.9, d.pos[2]]; });
+    for (const o of objs) {
+      if (o.grp) o.p = V3.add(o.grp.cur, o.rel);
+      if (o.wave) o.p[1] = o.wave.base + Math.sin(t * 1.3 + o.wave.ph) * 0.45;
+      if (o.spin) o.r = [o.r[0], t * o.spin, o.r[2]];
+    }
+    for (const s of spinners) {
+      if (s.axis) s.o.r = [s.o.r[0], t * s.sp, s.o.r[2]];
+      if (s.orbit) { const { R, tilt, sp, ph } = s.orbit, a = t * sp + ph; const v = [Math.cos(a) * R, 0, Math.sin(a) * R]; const m = M4.compose([0, 29, 0], [1, 1, 1], [tilt[0], t * (sp / 3), tilt[2]]); const w = M4.xf(m, v); s.o.p = [w[0], w[1], w[2]]; }
+    }
+    if (me) me.p[1] = 9 + Math.sin(t * 1.1) * 0.6;
+
+    gl.viewport(0, 0, cv.width, cv.height);
+    gl.clearColor(...TH.horC, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    // sky
+    gl.disable(gl.DEPTH_TEST); gl.depthMask(false); gl.disable(gl.BLEND);
+    let p = P.sky; gl.useProgram(p.p); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.enableVertexAttribArray(p.a.p); gl.vertexAttribPointer(p.a.p, 2, gl.FLOAT, false, 0, 0);
+    gl.uniformMatrix4fv(p.u.uIVP, false, IVP); gl.uniform3fv(p.u.uCam, camPos); gl.uniform3fv(p.u.uTop, TH.topC); gl.uniform3fv(p.u.uHor, TH.horC); gl.uniform3fv(p.u.uSun, TH.sun); gl.uniform3fv(p.u.uSunG, TH.sunG); gl.uniform1f(p.u.uStars, TH.stars); gl.uniform1f(p.u.uTime, t);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    // ground
+    gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL);
+    p = P.ground; gl.useProgram(p.p); gl.bindBuffer(gl.ARRAY_BUFFER, ground); gl.enableVertexAttribArray(p.a.aP); gl.vertexAttribPointer(p.a.aP, 3, gl.FLOAT, false, 0, 0);
+    gl.uniformMatrix4fv(p.u.uVP, false, VP); gl.uniform3fv(p.u.uOff, [Math.round(cam.tgt[0] / 10) * 10, 0, Math.round(cam.tgt[2] / 10) * 10]);
+    gl.uniform3fv(p.u.uGc, TH.gcC); gl.uniform3fv(p.u.uLine, TH.lineC); gl.uniform3fv(p.u.uGlow, TH.glowC); gl.uniform3fv(p.u.uFog, TH.horC); gl.uniform3fv(p.u.uCam, camPos); gl.uniform1f(p.u.uFogN, TH.fogN); gl.uniform1f(p.u.uFogF, TH.fogF);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    // shadows (blend on ground)
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+    p = P.shadow; gl.useProgram(p.p); bindQuad(p); gl.uniformMatrix4fv(p.u.uVP, false, VP); gl.uniform3fv(p.u.uCol, theme === 'night' ? [0.02, 0.01, 0.08] : [0.42, 0.36, 0.7]);
+    for (const s of shadows) { const c = s.grp ? [s.grp.cur[0], 0.06, s.grp.cur[2]] : s.p; gl.uniform3fv(p.u.uC, [c[0], 0.06, c[2] + s.s * 0.5]); gl.uniform3fv(p.u.uR, [1, 0, 0]); gl.uniform3fv(p.u.uU, [0, 0, -1]); gl.uniform2fv(p.u.uS, [s.s, s.s]); gl.uniform1f(p.u.uA, s.a * (theme === 'night' ? 1.6 : 1)); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
+    for (const f of flames) if (f.av) { gl.uniform3fv(p.u.uC, [f.p[0], 0.07, f.p[2] + 1.6]); gl.uniform2fv(p.u.uS, [3.2, 3.2]); gl.uniform1f(p.u.uA, 0.12); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
+    // opaque meshes
+    gl.disable(gl.BLEND); gl.depthMask(true);
+    p = P.mesh; gl.useProgram(p.p); setLight(p);
+    const glass = [];
+    for (const o of objs) { if (o.glass) { glass.push(o); continue; } drawObj(p, o); }
+    // glows (additive, no depth write)
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false);
+    p = P.glow; gl.useProgram(p.p); bindQuad(p); gl.uniformMatrix4fv(p.u.uVP, false, VP); gl.uniform3fv(p.u.uR, right); gl.uniform3fv(p.u.uU, [0, 1, 0]);
+    const ga = theme === 'night' ? 1 : theme === 'dusk' ? 0.8 : 0.55;
+    for (const g of glows) { const c = g.grp ? V3.add(g.grp.cur, g.rel) : g.p; gl.uniform3fv(p.u.uC, [c[0], c[1] - g.s / 2, c[2]]); gl.uniform2fv(p.u.uS, [g.s, g.s]); gl.uniform3fv(p.u.uCol, g.col); gl.uniform1f(p.u.uA, g.a * ga); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
+    // flames (premultiplied), sorted back to front
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    p = P.flame; gl.useProgram(p.p); bindQuad(p); gl.uniformMatrix4fv(p.u.uVP, false, VP); gl.uniform3fv(p.u.uR, rightH); gl.uniform3fv(p.u.uU, [0, 1, 0]);
+    const fs = flames.map(f => ({ f, d: V3.dot(V3.sub(f.p, camPos), V3.sub(f.p, camPos)) })).sort((a, b) => b.d - a.d);
+    for (const { f } of fs) {
+      const y = f.p[1] + (f.bob !== undefined && !f.me ? Math.sin(t * 1.4 + f.bob) * 0.7 : 0); f.cy = y;
+      const pal = G.Flame.PAL[f.col];
+      gl.uniform3fv(p.u.uC, [f.p[0], y, f.p[2]]); gl.uniform2fv(p.u.uS, [f.w, f.h]);
+      gl.uniform1f(p.u.uT, ((t * f.speed / 1.6) + f.seed) % 1); gl.uniform1f(p.u.uSeed, f.seed); gl.uniform3fv(p.u.uCore, pal.core); gl.uniform3fv(p.u.uMid, pal.mid); gl.uniform3fv(p.u.uEdge, pal.edge); gl.uniform3fv(p.u.uBase, pal.base); gl.uniform1f(p.u.uFace, f.face); gl.uniform1f(p.u.uAlpha, f.a);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    }
+    // glass
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    p = P.mesh; gl.useProgram(p.p); setLight(p); for (const o of glass) drawObj(p, o);
+    // glitter
+    gl.blendFunc(gl.ONE, gl.ONE);
+    p = P.pts; gl.useProgram(p.p); gl.bindBuffer(gl.ARRAY_BUFFER, ptsBuf);
+    gl.enableVertexAttribArray(p.a.aP); gl.vertexAttribPointer(p.a.aP, 3, gl.FLOAT, false, 28, 0); gl.enableVertexAttribArray(p.a.aC); gl.vertexAttribPointer(p.a.aC, 4, gl.FLOAT, false, 28, 12);
+    gl.uniformMatrix4fv(p.u.uVP, false, VP); gl.uniform3fv(p.u.uCam, camPos); gl.uniform1f(p.u.uTime, t); gl.uniform1f(p.u.uPx, H * DPR * (theme === 'night' ? 0.9 : 0.7));
+    gl.drawArrays(gl.POINTS, 0, ptsN);
+    gl.disableVertexAttribArray(p.a.aC);
+    gl.depthMask(true);
+    updateLabels();
+  }
+  function bindQuad(p) { gl.bindBuffer(gl.ARRAY_BUFFER, bbq); gl.enableVertexAttribArray(p.a.aQ); gl.vertexAttribPointer(p.a.aQ, 2, gl.FLOAT, false, 0, 0); }
+  function setLight(p) {
+    boundMesh = null;
+    gl.uniformMatrix4fv(p.u.uVP, false, VP); gl.uniform3fv(p.u.uCam, camPos); gl.uniform3fv(p.u.uSun, TH.sun); gl.uniform3fv(p.u.uSunC, TH.sunC); gl.uniform3fv(p.u.uSky, TH.sky); gl.uniform3fv(p.u.uGnd, TH.gnd); gl.uniform3fv(p.u.uFog, TH.horC); gl.uniform1f(p.u.uFogN, TH.fogN); gl.uniform1f(p.u.uFogF, TH.fogF);
+  }
+  let boundMesh = null;
+  function drawObj(p, o) {
+    const m = o.m; if (boundMesh !== m) { gl.bindBuffer(gl.ARRAY_BUFFER, m.vb); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.ib); gl.enableVertexAttribArray(p.a.aP); gl.vertexAttribPointer(p.a.aP, 3, gl.FLOAT, false, 24, 0); gl.enableVertexAttribArray(p.a.aN); gl.vertexAttribPointer(p.a.aN, 3, gl.FLOAT, false, 24, 12); boundMesh = m; }
+    gl.uniformMatrix4fv(p.u.uM, false, M4.compose(o.p, o.s, o.r)); gl.uniform3fv(p.u.uNS, [1 / o.s[0], 1 / o.s[1], 1 / o.s[2]]);
+    const em = o.em + (TH.em && !o.far ? TH.em * 0.6 : 0);
+    gl.uniform3fv(p.u.uCol, o.c); gl.uniform3fv(p.u.uEm, [o.c[0] * em, o.c[1] * em, o.c[2] * em]);
+    gl.uniform1f(p.u.uSpec, o.spec); gl.uniform1f(p.u.uShin, o.shin); gl.uniform1f(p.u.uRim, o.rim); gl.uniform1f(p.u.uAlpha, o.a);
+    if (o.far) { gl.uniform1f(p.u.uFogN, 900); gl.uniform1f(p.u.uFogF, 2400); }
+    gl.drawElements(gl.TRIANGLES, m.c, gl.UNSIGNED_SHORT, 0);
+    if (o.far) { gl.uniform1f(p.u.uFogN, TH.fogN); gl.uniform1f(p.u.uFogF, TH.fogF); }
+  }
+  function project(v) { const c = M4.xf(VP, v); if (c[3] <= 0.1) return null; return [(c[0] / c[3] * 0.5 + 0.5) * W, (1 - (c[1] / c[3] * 0.5 + 0.5)) * H, c[3]]; }
+  function updateLabels() {
+    const tg = cam.tgt;
+    const av = LB.filter(l => l.kind === 'a').map(l => ({ l, d: Math.hypot(l.f.p[0] - tg[0], l.f.p[2] - tg[2]) })).sort((a, b) => a.d - b.d);
+    const show = new Set(av.slice(0, cam.dist < 70 ? 6 : 3).map(x => x.l)); LB.forEach(l => { if (l.f && l.f.me) show.add(l); });
+    for (const l of LB) {
+      let v, vis = true;
+      if (l.kind === 'd') v = V3.add(l.d.cur || l.d.pos, [0, l.off, 0]); else { v = [l.f.p[0], (l.f.cy || l.f.p[1]) + l.f.h + 0.6, l.f.p[2]]; vis = show.has(l); }
+      const s = vis && project(v);
+      if (!s || s[0] < -80 || s[0] > W + 80 || s[1] < -40 || s[1] > H + 40) { l.e.style.opacity = 0; l.e.style.pointerEvents = 'none'; continue; }
+      const sc = l.kind === 'd' ? Math.max(0.62, Math.min(1.05, 90 / s[2])) : Math.max(0.7, Math.min(1, 60 / s[2]));
+      l.e.style.opacity = l.kind === 'd' ? Math.min(1, Math.max(0, 1.4 - s[2] / 260)) : 1; l.e.style.pointerEvents = 'auto';
+      l.e.style.transform = `translate3d(${s[0].toFixed(1)}px,${s[1].toFixed(1)}px,0) translate(-50%,-100%) scale(${sc.toFixed(3)})`; l.e.style.zIndex = String(10000 - Math.round(s[2]));
+    }
+  }
+
+  // ---------- public ----------
+  function init(canvas, labelLayer) {
+    cv = canvas; labels = labelLayer;
+    gl = cv.getContext('webgl', { antialias: true, alpha: false, premultipliedAlpha: true });
+    if (!gl) return false;
+    P.mesh = prog(MESH_VS, MESH_FS); P.sky = prog(FS_VS, SKY_FS); P.ground = prog(GROUND_VS, GROUND_FS);
+    P.glow = prog(BB_VS, GLOW_FS); P.shadow = prog(BB_VS, SHADOW_FS); P.flame = prog(BB_VS, G.Flame.FLAME_FS); P.pts = prog(PT_VS, PT_FS);
+    quad = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    bbq = quad;
+    ground = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, ground); const S = 700; gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-S, 0, -S, S, 0, -S, -S, 0, S, S, 0, S]), gl.STATIC_DRAW);
+    gl.enable(gl.CULL_FACE); gl.disable(gl.CULL_FACE);
+    build(); setTheme(theme); makeLabels(); bindInput(); resize();
+    G.addEventListener('resize', () => running && resize());
+    return true;
+  }
+  function start() { if (running || !gl) return; running = true; t0 = t0 || performance.now(); last = performance.now(); raf = requestAnimationFrame(frame); }
+  function stop() { running = false; cancelAnimationFrame(raf); }
+  function intro() { cam.dist = 460; cam.pitch = 1.15; cam.yaw = goal.yaw - 1.2; cam.tgt = [0, 40, 0]; overview(); }
+  function setMe(o) { if (!me) return; if (o.color) me.col = o.color; if (o.status) { me.label = o.status; const l = LB.find(x => x.f === me); if (l) l.e.textContent = o.status; } }
+  function setCounts(map) { DISTRICTS.forEach(d => { d.count = map[d.id] || d.count; }); if (labels) makeLabels(); }
+  G.World = { init, start, stop, intro, flyTo, overview, setTheme, setMe, setCounts, DISTRICTS, on: (e, f) => (listeners[e] = listeners[e] || []).push(f), get ok() { return !!gl; } };
+})(window);

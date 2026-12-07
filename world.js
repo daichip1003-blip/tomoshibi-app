@@ -72,8 +72,12 @@
   }
 
   // ---------- shaders ----------
-  const MESH_VS = `attribute vec3 aP;attribute vec3 aN;attribute vec4 aC;uniform mat4 uVP,uM;uniform vec3 uNS;varying vec3 vW,vN,vLp;varying vec4 vC;
-void main(){vec4 w=uM*vec4(aP,1.0);vW=w.xyz;vLp=aP;vC=aC;vN=(uM*vec4(aN*uNS,0.0)).xyz;gl_Position=uVP*w;}`;
+  const MESH_VS = `attribute vec3 aP;attribute vec3 aN;attribute vec4 aC;uniform mat4 uVP,uM,uPM;uniform vec3 uNS;uniform float uWave,uWT;varying vec3 vW,vN,vLp;varying vec4 vC;
+void main(){vec4 l=uM*vec4(aP,1.0);vec3 n=(uM*vec4(aN*uNS,0.0)).xyz;
+if(uWave>0.0){float x=l.x;float wt=smoothstep(9.0,-17.0,x);float ph=0.21*x+uWT;
+ float A=uWave*(0.35+2.6*wt*wt);l.y+=A*sin(ph);float sl=A*0.21*cos(ph)+uWave*2.6*2.0*wt*(-1.0/26.0)*sin(ph);
+ l.z+=uWave*0.5*wt*sin(ph*0.5+1.3);n=normalize(vec3(n.x-sl*n.y,n.y,n.z));}
+vec4 w=uPM*l;vW=w.xyz;vLp=aP;vC=aC;vN=(uPM*vec4(n,0.0)).xyz;gl_Position=uVP*w;}`;
   const MESH_FS = `#ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
 #else
@@ -379,7 +383,7 @@ float tw=0.5+0.5*sin(uTime*(2.5+aC.a*3.0)+aC.a*50.0);vC=vec4(aC.rgb,tw);gl_Posit
     flush(); city = out;
   }
   function drawCity(p) {
-    gl.uniformMatrix4fv(p.u.uM, false, M4.compose([0, 0, 0], [1, 1, 1], [0, 0, 0])); gl.uniform3fv(p.u.uNS, [1, 1, 1]);
+    gl.uniformMatrix4fv(p.u.uM, false, ID4); gl.uniformMatrix4fv(p.u.uPM, false, ID4); gl.uniform1f(p.u.uWave, 0); gl.uniform3fv(p.u.uNS, [1, 1, 1]);
     gl.uniform1f(p.u.uEarth, 0); gl.uniform1f(p.u.uBelly, 0); gl.uniform3fv(p.u.uCol, [1, 1, 1]); gl.uniform3fv(p.u.uEm, TH.em ? [TH.em * 0.5, TH.em * 0.5, TH.em * 0.6] : [0, 0, 0]);
     gl.uniform1f(p.u.uSpec, 0.5); gl.uniform1f(p.u.uShin, 50); gl.uniform1f(p.u.uRim, 0.4); gl.uniform1f(p.u.uAlpha, 1);
     gl.enableVertexAttribArray(p.a.aP); gl.enableVertexAttribArray(p.a.aN); gl.enableVertexAttribArray(p.a.aC);
@@ -476,7 +480,7 @@ float tw=0.5+0.5*sin(uTime*(2.5+aC.a*3.0)+aC.a*50.0);vC=vec4(aC.rgb,tw);gl_Posit
       const p0 = path(t), p1 = path(t + 0.4), dx = p1[0] - p0[0], dy = p1[1] - p0[1], dz = p1[2] - p0[2], hz = Math.hypot(dx, dz) || 1e-4;
       const wig = Math.sin(t * 1.25) * 0.06;
       whale.k = 1.55 * (1 + Math.sin(t * 0.9) * 0.03); whale.p = p0; whale.r = [0.2 + Math.sin(t * 0.5) * 0.04, Math.atan2(-dz, dx) + wig, Math.atan2(dy, hz) * 0.8];
-      whale.M = M4.compose(whale.p, [whale.k, whale.k, whale.k], whale.r); const fl = Math.sin(t * 1.25) * 0.32;
+      whale.M = M4.compose(whale.p, [whale.k, whale.k, whale.k], whale.r); const fl = Math.sin(t * 1.25 - 1.4) * 0.22;
       for (const o of objs) if (o.fluke) o.r = [fl * 0.35, o.r[1], fl]; else if (o.fin) o.r = [Math.sin(t * 0.9) * 0.12 * Math.sign(o.p[2]), o.r[1], o.r[2]]; }
     curT = t;
 
@@ -553,11 +557,11 @@ float tw=0.5+0.5*sin(uTime*(2.5+aC.a*3.0)+aC.a*50.0);vC=vec4(aC.rgb,tw);gl_Posit
     boundMesh = null;
     gl.uniformMatrix4fv(p.u.uVP, false, VP); gl.uniform1f(p.u.uTime, curT); gl.uniform3fv(p.u.uCam, camPos); gl.uniform3fv(p.u.uSun, TH.sun); gl.uniform3fv(p.u.uSunC, TH.sunC); gl.uniform3fv(p.u.uSky, TH.sky); gl.uniform3fv(p.u.uGnd, TH.gnd); gl.uniform3fv(p.u.uFog, TH.horC); gl.uniform1f(p.u.uFogN, TH.fogN); gl.uniform1f(p.u.uFogF, TH.fogF); gl.uniform3fv(p.u.uBandA, TH.bandA); gl.uniform3fv(p.u.uBandB, TH.bandB); gl.uniform1f(p.u.uBand, 0);
   }
-  let boundMesh = null;
+  let boundMesh = null; const ID4 = new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]);
   function drawObj(p, o) {
     const m = o.m; if (boundMesh !== m) { gl.bindBuffer(gl.ARRAY_BUFFER, m.vb); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.ib); gl.enableVertexAttribArray(p.a.aP); gl.vertexAttribPointer(p.a.aP, 3, gl.FLOAT, false, 24, 0); gl.enableVertexAttribArray(p.a.aN); gl.vertexAttribPointer(p.a.aN, 3, gl.FLOAT, false, 24, 12); boundMesh = m; }
-    if (o.parent) { const k = o.parent.k; gl.uniformMatrix4fv(p.u.uM, false, M4.mul(o.parent.M, M4.compose(o.p, o.s, o.r))); gl.uniform3fv(p.u.uNS, [1 / (k * o.s[0]), 1 / (k * o.s[1]), 1 / (k * o.s[2])]); }
-    else { gl.uniformMatrix4fv(p.u.uM, false, M4.compose(o.p, o.s, o.r)); gl.uniform3fv(p.u.uNS, [1 / o.s[0], 1 / o.s[1], 1 / o.s[2]]); }
+    if (o.parent) { const k = o.parent.k; gl.uniformMatrix4fv(p.u.uM, false, M4.compose(o.p, o.s, o.r)); gl.uniformMatrix4fv(p.u.uPM, false, o.parent.M); gl.uniform1f(p.u.uWave, 1); gl.uniform1f(p.u.uWT, curT * 1.25); gl.uniform3fv(p.u.uNS, [1 / (k * o.s[0]), 1 / (k * o.s[1]), 1 / (k * o.s[2])]); }
+    else { gl.uniformMatrix4fv(p.u.uPM, false, ID4); gl.uniform1f(p.u.uWave, 0); gl.uniformMatrix4fv(p.u.uM, false, M4.compose(o.p, o.s, o.r)); gl.uniform3fv(p.u.uNS, [1 / o.s[0], 1 / o.s[1], 1 / o.s[2]]); }
     gl.uniform1f(p.u.uEarth, o.earth ? 1 : 0); gl.uniform1f(p.u.uBelly, o.belly ? 1 : 0); gl.uniform1f(p.u.uBand, o.band ? 1 : 0);
     const em = o.em + (TH.em && !o.far ? TH.em * 0.6 : 0);
     gl.uniform3fv(p.u.uCol, o.c); gl.uniform3fv(p.u.uEm, [o.c[0] * em, o.c[1] * em, o.c[2] * em]);

@@ -319,7 +319,7 @@
     if (!window.mapboxgl) { el.classList.add('nomap'); el.dataset.msg = '地図を読み込めませんでした。通信を確認して開き直してください。'; return; }
     try {
       mapboxgl.accessToken = MAPBOX_TOKEN;
-      map = new mapboxgl.Map(Object.assign({ container: 'map', style: 'mapbox://styles/mapbox/standard', language: 'ja', projection: 'globe',
+      map = new mapboxgl.Map(Object.assign({ container: 'map', style: 'mapbox://styles/mapbox/standard', language: 'ja', projection: 'globe', antialias: true,
         config: { basemap: Object.assign({ lightPreset: preset(), showPointOfInterestLabels: false, showTransitLabels: false, showPedestrianRoads: false, show3dObjects: false }, mapColors()) }, attributionControl: false, logoPosition: 'top-left' }, VIEW()));
       map.addControl(new mapboxgl.AttributionControl({ compact: true }), 'top-left');
       map.on('style.load', () => { try { map.setConfigProperty('basemap', 'lightPreset', preset()); } catch (e) {} addMapLayers(); styleMap(); });
@@ -343,6 +343,12 @@
       map.addLayer({ id: 'tm-hill', type: 'hillshade', source: 'tm-dem', slot: 'bottom', paint: { 'hillshade-exaggeration': 0.65, 'hillshade-shadow-color': '#04061A', 'hillshade-highlight-color': '#6A70B8', 'hillshade-accent-color': '#141A44', 'hillshade-illumination-direction': 315 } });
       const road = ['match', ['get', 'class'], ROAD, true, false];
       const L = (id, layer, filter, paint, layout) => map.addLayer({ id, type: 'line', source: 'tm-streets', 'source-layer': layer, slot: 'middle', filter, layout: Object.assign({ 'line-cap': 'round', 'line-join': 'round' }, layout || {}), paint: Object.assign({ 'line-emissive-strength': 1 }, paint) });
+      // 立体感：建物を一軒ずつではなく、低く丸めた「もっこりした台地」として盛り上げる（3Dのときだけ）
+      const MH = ['min', ['*', ['coalesce', ['get', 'height'], 8], 0.45], 26];
+      map.addLayer({ id: 'tm-mass', type: 'fill-extrusion', source: 'tm-streets', 'source-layer': 'building', slot: 'middle', minzoom: 13, filter: ['!=', ['get', 'underground'], 'true'],
+        layout: { 'fill-extrusion-edge-radius': 0.6, visibility: is3d() ? 'visible' : 'none' },
+        paint: { 'fill-extrusion-color': massColor(), 'fill-extrusion-height': ['interpolate', ['linear'], ['zoom'], 13, 0, 14.5, MH], 'fill-extrusion-base': 0, 'fill-extrusion-opacity': 0.96, 'fill-extrusion-vertical-gradient': true,
+          'fill-extrusion-ambient-occlusion-intensity': 0.45, 'fill-extrusion-ambient-occlusion-radius': 6, 'fill-extrusion-flood-light-color': '#FFB86A', 'fill-extrusion-flood-light-intensity': 0.35, 'fill-extrusion-flood-light-ground-radius': 14, 'fill-extrusion-flood-light-wall-radius': 6, 'fill-extrusion-emissive-strength': 0.25, 'fill-extrusion-rounded-roof': true } });
       L('tm-water-glow', 'water', ['all'], { 'line-color': '#4FA8FF', 'line-width': Z(1.5, 4, 10), 'line-blur': Z(1.5, 4, 10), 'line-opacity': 0.7 });
       L('tm-river-glow', 'waterway', ['match', ['get', 'class'], ['river', 'canal', 'stream'], true, false], { 'line-color': '#5AB4FF', 'line-width': Z(2, 6, 16), 'line-blur': Z(2, 5, 12), 'line-opacity': 0.75 });
       L('tm-road-glow', 'road', road, { 'line-color': '#FFAE4A', 'line-width': Z(2, 7, 22), 'line-blur': Z(2, 6, 18), 'line-opacity': 0.42 });
@@ -356,17 +362,22 @@
       setTerrain();
     } catch (e) { console.warn(e); }
   }
+  function massColor() {
+    const H = ['min', ['*', ['coalesce', ['get', 'height'], 8], 0.45], 26];
+    return tone() === 'day' ? ['interpolate', ['linear'], H, 0, '#E9EAF4', 26, '#FFFFFF'] : ['interpolate', ['linear'], H, 0, '#1E2557', 26, '#3A4288'];
+  }
   function meDisk() {
     const R = 200, ring = []; for (let i = 0; i <= 72; i++) { const a = i / 72 * Math.PI * 2; ring.push([me[0] + Math.cos(a) * R / (111320 * Math.cos(me[1] * RAD)), me[1] + Math.sin(a) * R / 110540]); }
     return { type: 'Feature', geometry: { type: 'Polygon', coordinates: [ring] } };
   }
-  function setTerrain() { if (!map || !map.setTerrain) return; try { map.setTerrain(is3d() ? { source: 'tm-dem', exaggeration: 1.6 } : null); } catch (e) {} }
+  function setTerrain() { if (!map || !map.setTerrain) return; try { map.setTerrain(is3d() ? { source: 'tm-dem', exaggeration: 1.6 } : null); if (map.getLayer('tm-mass')) map.setLayoutProperty('tm-mass', 'visibility', is3d() ? 'visible' : 'none'); } catch (e) {} }
   function styleMap() {
     if (!map || !map.getLayer || !map.getLayer('tm-road-glow')) return;
     const t = tone(), k = t === 'day' ? 0 : t === 'night' ? 1 : 0.6;
     try {
       Object.entries(mapColors()).forEach(([a, v]) => map.setConfigProperty('basemap', a, v));
       [['tm-road-glow', 0.42], ['tm-road-core', 0.85], ['tm-road-dots', 0.95], ['tm-water-glow', 0.7], ['tm-river-glow', 0.75]].forEach(([id, o]) => map.setPaintProperty(id, 'line-opacity', o * k));
+      if (map.getLayer('tm-mass')) { map.setPaintProperty('tm-mass', 'fill-extrusion-color', massColor()); map.setPaintProperty('tm-mass', 'fill-extrusion-flood-light-intensity', 0.35 * k); map.setPaintProperty('tm-mass', 'fill-extrusion-emissive-strength', 0.25 * k); }
       map.setPaintProperty('tm-hill', 'hillshade-highlight-color', t === 'day' ? '#FFFFFF' : '#6A70B8');
       map.setPaintProperty('tm-hill', 'hillshade-shadow-color', t === 'day' ? '#8A93BE' : '#04061A');
       map.setFog(t === 'day' ? { range: [0.8, 9], color: '#F3F1FF', 'high-color': '#9EC2FF', 'space-color': '#CFE2FF', 'horizon-blend': 0.12, 'star-intensity': 0 }

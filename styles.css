@@ -624,3 +624,44 @@ h1,h2,h3,.cr-title,.st-title,.onb-txt h2{letter-spacing:.04em;font-feature-setti
 .scene[data-tone=day] .veil{background:linear-gradient(180deg,rgba(14,22,60,.42) 0%,rgba(14,22,60,.08) 26%,rgba(14,22,60,.1) 50%,rgba(8,10,32,.6) 76%,rgba(8,10,32,.85))}
 .sb[data-tone=dawn] .sky{background:linear-gradient(180deg,#3B4C9A,#E9A9B8 55%,#FFF0C8 78%,#2A2A58)}
 .sb[data-tone=day] .sky{background:linear-gradient(180deg,#4F86E2,#C4DAFA 60%,#FFF6E6 78%,#566A8C)}
+
+/* ===== Soft UI (2026-12, オーナー共有のパステルすりガラスUIを参考) =====
+   押すボタン＝深いプラムの丸いピル＋やわらかい影（硬い段差なし）。
+   面・タブバー・丸ボタン＝白いすりガラス、アイコンは細い線でプラム。選択は白いピル。 */
+:root{--plum:#2E2150;--plum2:#4A3A7E;--plumInk:#2A1E4A;--milk:linear-gradient(rgba(250,250,255,.93),rgba(246,246,253,.93));--milkE:linear-gradient(180deg,#fff,rgba(255,255,255,.55));
+  --soft:0 14px 30px -10px rgba(20,12,60,.55),0 4px 10px -4px rgba(20,12,60,.35)}
+.btn{height:56px;border-radius:999px;color:#fff;font-size:16px;letter-spacing:.08em;text-shadow:none;
+  background:linear-gradient(180deg,#56468E 0%,#3A2C68 46%,#2A1F50 100%) padding-box,linear-gradient(180deg,rgba(255,255,255,.55),rgba(255,255,255,.08)) border-box;border:1px solid transparent;
+  box-shadow:0 18px 34px -12px rgba(40,24,110,.75),0 6px 14px -6px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.28)}
+.btn::after{display:none}
+.btn:active{transform:translateY(1px) scale(.985);box-shadow:0 8px 18px -10px rgba(40,24,110,.8),inset 0 1px 0 rgba(255,255,255,.2)}
+.btn.silver,.btn.ghost{color:var(--plumInk);background:var(--milk) padding-box,var(--milkE) border-box;border:1px solid transparent;box-shadow:var(--soft)}
+.btn.silver::after,.btn.ghost::after{opacity:0}
+.btn.ghost{background:linear-gradient(rgba(255,255,255,.14),rgba(255,255,255,.1)) padding-box,linear-gradient(180deg,rgba(255,255,255,.6),rgba(255,255,255,.12)) border-box;color:#fff;box-shadow:0 10px 24px -12px rgba(0,0,0,.6)}
+.btn.ind{background:linear-gradient(180deg,#9C8CFF,#6E5BE8) padding-box,linear-gradient(180deg,rgba(255,255,255,.6),rgba(255,255,255,.1)) border-box;box-shadow:0 18px 34px -12px rgba(110,91,232,.7)}
+.btn.ind:active,.btn.silver:active,.btn.ghost:active{box-shadow:0 6px 14px -8px rgba(0,0,0,.6)}
+.btn.sm{height:48px}
+
+/* tab bar: white frosted card, thin plum line icons, dark plum FAB */
+.dock.tabs{height:72px;border-radius:28px;background:var(--milk) padding-box,var(--milkE) border-box;border:1px solid transparent;
+  box-shadow:0 24px 44px -16px rgba(0,0,20,.7),0 6px 14px -8px rgba(0,0,20,.4);backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4)}
+.tab{color:#A39BC0;font-weight:800;gap:3px}
+.tab svg.ic{width:24px;height:24px;stroke-width:1.7}
+.tab:active,.tab.on{color:var(--plum)}
+.dock.tabs .orb.fire{transform:translateY(-22px)}
+.dock.tabs .orb.fire .oc{width:72px;height:72px;border:0;
+  background:radial-gradient(120% 120% at 35% 18%,#5D4C98 0%,#33265E 55%,#221846 100%);
+  box-shadow:0 0 0 5px #FAFAFF,0 18px 28px -8px rgba(34,20,90,.75),inset 0 1px 0 rgba(255,255,255,.3)}
+.dock.tabs .orb.fire span{color:var(--plum);font-weight:900;margin-top:4px}
+
+/* round buttons on the map / world: white frosted discs */
+.round.glass{color:var(--plum);background:var(--milk) padding-box,var(--milkE) border-box!important;border:1px solid transparent;box-shadow:var(--soft)!important;backdrop-filter:none;-webkit-backdrop-filter:none}
+.round.glass svg.ic{stroke-width:1.8}
+.round.dim{color:var(--plum)}
+
+/* chips / tags: soft translucent pills; selected = white pill */
+.chip{box-shadow:none}
+.chip.on{color:var(--plumInk);background:#fff;box-shadow:0 10px 22px -10px rgba(150,160,255,.6)}
+.seg{background:rgba(255,255,255,.1);box-shadow:none}
+.seg .ind{background:#fff;box-shadow:0 10px 22px -10px rgba(150,160,255,.6)}
+.seg button.on{color:var(--plumInk)}

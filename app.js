@@ -125,6 +125,41 @@
   $('#scrim').onclick = closeSheet; $$('[data-close]').forEach(b => b.onclick = closeSheet);
   function show(id) { $$('.screen').forEach(s => s.classList.toggle('on', s.id === id)); }
 
+  // ---------- scene: 夕暮れの浮島・霧・ホタル（絵は一度描くだけ、動きは transform/opacity のみで軽い） ----------
+  const SCENE_SVG = (() => {
+    let seed = 7; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const island = (x, y, k, id) => {
+      const t = (a, b) => `${(x + a * k).toFixed(1)} ${(y + b * k).toFixed(1)}`;
+      const top = `M${t(-92, 6)} Q${t(-50, -10)} ${t(-6, -4)} Q${t(40, -12)} ${t(92, 4)}`;
+      const under = ` L${t(86, 18)} L${t(74, 42)} L${t(58, 70)} L${t(40, 88)} L${t(24, 108)} L${t(12, 126)} L${t(2, 110)} L${t(-12, 92)} L${t(-28, 74)} L${t(-46, 56)} L${t(-66, 34)} L${t(-84, 20)} Z`;
+      const ruins = `<path d="M${t(-40, -4)} V${t(-40, -56).split(' ')[1]} H${(x - 30 * k).toFixed(1)} V${(y - 4 * k).toFixed(1)} Z M${t(2, -6)} V${(y - 70 * k).toFixed(1)} H${(x + 12 * k).toFixed(1)} V${(y - 6 * k).toFixed(1)} Z M${t(24, -8)} V${(y - 52 * k).toFixed(1)} H${(x + 64 * k).toFixed(1)} V${(y - 6 * k).toFixed(1)} H${(x + 56 * k).toFixed(1)} V${(y - 38 * k).toFixed(1)} A${(12 * k).toFixed(1)} ${(12 * k).toFixed(1)} 0 0 0 ${(x + 32 * k).toFixed(1)} ${(y - 38 * k).toFixed(1)} V${(y - 7 * k).toFixed(1)} Z M${t(70, 0)} V${(y - 26 * k).toFixed(1)} H${(x + 78 * k).toFixed(1)} V${(y + 1 * k).toFixed(1)} Z"/>`;
+      let bush = ''; for (let i = 0; i < 9; i++) { const bx = -84 + i * 21 + r() * 8, by = -4 - r() * 6; bush += `<circle cx="${(x + bx * k).toFixed(1)}" cy="${(y + by * k).toFixed(1)}" r="${((5 + r() * 7) * k).toFixed(1)}"/>`; }
+      let roots = ''; for (let i = 0; i < 6; i++) { const rx = -60 + i * 22 + r() * 8, ry = 30 + i % 3 * 18; roots += `M${t(rx, ry)} q${(r() * 6 - 3) * k} ${18 * k} ${(r() * 4 - 2) * k} ${(26 + r() * 26) * k} `; }
+      return `<g class="isl-${id}"><g fill="url(#rock)">${ruins}${bush}<path d="${top}${under}"/></g><path d="${roots}" fill="none" stroke="#1A1440" stroke-width="${(1.4 * k).toFixed(1)}" opacity=".8"/><path d="${top}" fill="none" class="rim" stroke-width="${(2.2 * k).toFixed(1)}" stroke-linecap="round"/></g>`;
+    };
+    let grass = '';
+    for (let i = 0; i < 120; i++) { const x = r() * 400 - 5, h = 60 + r() * 170 * (0.4 + 0.6 * Math.abs(Math.sin(x / 60))), lean = (r() - 0.5) * 34; grass += `M${x.toFixed(1)} 850 Q${(x + lean * 0.3).toFixed(1)} ${(850 - h * 0.6).toFixed(1)} ${(x + lean).toFixed(1)} ${(850 - h).toFixed(1)} Q${(x + lean * 0.3 + 3).toFixed(1)} ${(850 - h * 0.55).toFixed(1)} ${(x + 6).toFixed(1)} 850 Z `; }
+    // a few tall reeds in front, like the first frame of a film
+    let reeds = ''; [[18, 520, 60], [34, 560, 40], [358, 600, -50]].forEach(([x, top, bend]) => { reeds += `M${x} 860 Q${x + bend * 0.2} ${(860 + top) / 2} ${x + bend} ${top} Q${x + bend * 0.25 + 4} ${(860 + top) / 2 + 20} ${x + 7} 860 Z `; });
+    return `<svg viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs><linearGradient id="rock" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="rk1"/><stop offset=".45" class="rk2"/><stop offset="1" stop-color="#0C0A26"/></linearGradient>
+      <linearGradient id="gr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="gr1"/><stop offset="1" stop-color="#07081C"/></linearGradient></defs>
+      <g class="far">${island(62, 318, 0.38, 'b')}</g>
+      <g class="near">${island(308, 168, 0.62, 'a')}</g>
+      <path d="${grass}" fill="url(#gr)"/><path d="${reeds}" fill="#06071A"/>
+    </svg>`;
+  })();
+  function scene(host, tone = 'dusk') {
+    let sc = host.querySelector(':scope>.scene');
+    if (!sc) {
+      sc = document.createElement('div'); sc.className = 'scene'; sc.setAttribute('aria-hidden', 'true');
+      let ff = ''; for (let i = 0; i < 12; i++) ff += `<i style="left:${(4 + Math.random() * 92).toFixed(1)}%;top:${(62 + Math.random() * 34).toFixed(1)}%;--t:${(5 + Math.random() * 6).toFixed(1)}s;--b:${(1.6 + Math.random() * 2.4).toFixed(1)}s;--d:${(-Math.random() * 8).toFixed(1)}s;--x:${(Math.random() * 60 - 30).toFixed(0)}px;--y:${(-20 - Math.random() * 50).toFixed(0)}px"></i>`;
+      sc.innerHTML = `<i class="sky s-dusk"></i><i class="sky s-blue"></i><i class="sky s-night"></i><i class="stars"></i><i class="sun"></i><div class="art">${SCENE_SVG}</div><i class="mist m1"></i><i class="mist m2"></i><div class="ffs">${ff}</div><i class="veil"></i>`;
+      host.classList.add('has-scene'); host.prepend(sc);
+    }
+    sc.dataset.tone = tone; return sc;
+  }
+
   // ---------- splash ----------
   function splash() {
     liveAv($('#spF'), 'tomoshibi', 170, { expr: 'kirakira' });
@@ -138,8 +173,13 @@
     { h: 'ひとつの灯で、<br>どこへでも。', p: '年齢も、性別も、住む場所も関係なく。<br>あなたの灯が、そのままIDになります。', hero: 'id' },
   ];
   let si = 0;
+  const TONES = ['dusk', 'blue', 'night'];
   function onbRender() {
     const s = SLIDES[si], hero = $('#onbHero'); $('#onbProg').style.width = ((si + 1) / 3 * 66) + '%';
+    scene($('#onb'), TONES[si]);
+    const sb = $('#onbStory');
+    if (!sb.children.length) SLIDES.forEach((x, i) => { const b = document.createElement('button'); b.className = 'sb'; b.dataset.tone = TONES[i]; b.setAttribute('aria-label', (i + 1) + '枚目'); b.innerHTML = `<i class="sky"></i><svg viewBox="0 0 96 54"><path d="M50 22q10-4 22-1t18 3l-3 4-6 8-7 9-3 6-3-6-6-8-7-6-6-5z" fill="#140F34"/><path d="M58 21v-9h3v9zm9 0v-13h3v13zm6 1v-7h3v7z" fill="#140F34"/><path d="M0 54V44q20-4 48-3t48 3v10z" fill="#0A0A22"/></svg><b>${i + 1}</b>`; b.onclick = () => { if (si === i) return; V(8); si = i; onbRender(); }; sb.appendChild(b); });
+    [...sb.children].forEach((b, i) => b.classList.toggle('on', i === si));
     const txt = $('#onbTxt'); txt.classList.add('swap');
     setTimeout(() => { txt.querySelector('h2').innerHTML = s.h; txt.querySelector('p').innerHTML = s.p; txt.classList.remove('swap'); }, 180);
     hero.innerHTML = '<i class="pedestal"></i>';
@@ -163,7 +203,7 @@
   // ---------- create avatar ----------
   let crColor = S.color || 'tomoshibi', crLang = S.lang || 'ja', crLive = null;
   function goCreate() {
-    show('create');
+    show('create'); scene($('#create'), 'blue');
     const sw = $('#crSw'); sw.innerHTML = '';
     Object.entries(PAL).forEach(([k, p]) => { const b = document.createElement('button'); b.className = 'sw' + (k === crColor ? ' on' : ''); b.style.setProperty('--c', `radial-gradient(circle at 35% 30%, rgb(${p.core.map(x => x * 255 | 0)}), rgb(${p.mid.map(x => x * 255 | 0)}) 55%, rgb(${p.edge.map(x => x * 255 | 0)}))`); b.innerHTML = `<i></i>${p.name}`; b.onclick = () => { crColor = k; V(10); goCreateUpd(); }; sw.appendChild(b); });
     const lg = $('#crLang'); lg.innerHTML = ''; D.LANGS.forEach(l => { const c = document.createElement('button'); c.className = 'chip' + (l.id === crLang ? ' on' : ''); c.textContent = l.name; c.onclick = () => { crLang = l.id; V(8); [...lg.children].forEach(x => x.classList.toggle('on', x === c)); }; lg.appendChild(c); });
@@ -181,7 +221,7 @@
   // ---------- status (required) ----------
   let stRequired = false;
   function openStatus(required) {
-    stRequired = !!required; $('#statusScr').classList.add('on');
+    stRequired = !!required; $('#statusScr').classList.add('on'); scene($('#statusScr'), 'night');
     $('#stClose').style.visibility = stRequired ? 'hidden' : 'visible';
     const f = $('#stFlame'); f.innerHTML = ''; liveAv(f, S.color, 136, { expr: 'hatena', floor: 0 });
     const ch = $('#stChips'); ch.innerHTML = ''; D.SUGGEST.forEach(s => { const c = document.createElement('button'); c.className = 'chip'; c.textContent = s; c.onclick = () => { $('#stIn').value = s; upd(); V(8); }; ch.appendChild(c); });
@@ -312,7 +352,7 @@
     World.setCounts(DCOUNT()); World.setTheme(phase()); World.setMe({ status: S.status, color: S.color });
     const st = $('#wStrip'); st.innerHTML = '';
     World.DISTRICTS.forEach(d => { const b = document.createElement('button'); b.className = 'wd'; b.style.setProperty('--c', d.col); b.style.setProperty('--c2', shade(d.col)); b.style.setProperty('--c3', d.col + '66');
-      b.innerHTML = `<i class="gorb">${ic(DICON[d.kind])}</i><b>${d.name}</b><small>${(DCOUNT()[d.id] || 0).toLocaleString()} 人</small>`; b.onclick = () => { V(10); World.flyTo(d.id); }; st.appendChild(pop(b, st.children.length + 2)); });
+      b.innerHTML = `<i class="gorb">${ic(DICON[d.kind])}</i><b>${d.name}</b><small>${(DCOUNT()[d.id] || 0).toLocaleString()} 人</small>`; b.onclick = () => { V(10); [...st.children].forEach(x => x.classList.toggle('on', x === b)); World.flyTo(d.id); }; st.appendChild(pop(b, st.children.length + 2)); });
     World.on('district', d => {
       $('#wpIc').style.setProperty('--c', d.col); $('#wpIc').style.setProperty('--c2', shade(d.col)); $('#wpIc').innerHTML = ic(DICON[d.kind]);
       $('#wpName').textContent = d.name; $('#wpSub').textContent = d.sub;
@@ -320,7 +360,7 @@
       $('#wpGo').onclick = () => { V(15); const g = d.go; if (g.t === 'room') openRoom(g.id); else openWatch(g.tab); };
       $('#wPanel').classList.add('on'); $('#wStrip').classList.add('off'); $('#wHint').style.opacity = 0;
     });
-    World.on('overview', () => { $('#wPanel').classList.remove('on'); $('#wStrip').classList.remove('off'); });
+    World.on('overview', () => { $$('#wStrip .wd.on').forEach(x => x.classList.remove('on')); $('#wPanel').classList.remove('on'); $('#wStrip').classList.remove('off'); });
     World.on('hub', () => toast('ともしびの灯台 ― みんなの灯が集まる場所', 'tomoshibi'));
     World.on('whale', () => { V([20, 40, 20]); toast('地球クジラ ― 世界中の灯をのせて泳いでいる', 'tsuki'); });
     return true;
@@ -546,7 +586,9 @@
     const p = PAL[S.color];
     $('#idcard').innerHTML = `<div class="top"><span>TOMOSHIBI ID</span><span class="chip-l">${ic('globe')}${(D.LANGS.find(l => l.id === S.lang) || {}).name || ''}</span></div>
       <div class="mid"><i class="ava" id="idAva"></i><div style="min-width:0"><h3>${esc(S.name || 'あなた')}</h3><div class="num">${S.id}</div><div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap"><span class="chip-l">${ic('pin')}約400mにぼかし中</span></div></div></div>
-      <div class="stats"><div><b>${S.streak}</b><small>連続日数</small></div><div><b>${S.points.toLocaleString()}</b><small>ポイント</small></div><div><b>${S.lit}</b><small>灯した回数</small></div></div>`;
+`;
+    const lit = S.statusAt && Date.now() - S.statusAt < 6 * 3600e3;
+    $('#meBub').innerHTML = `<div class="bub b1"><b>${S.points.toLocaleString()}</b><small>ポイント</small></div><div class="bub b2"><b>${S.streak}</b><small>連続日数</small></div><div class="bub b3"><b>${S.lit}</b><small>灯した</small></div><span class="btag">${lit ? '今夜も灯ってる' : 'まだ灯していない'}</span>`;
     $('#idAva').appendChild(F(S.color, 88, true, { bust: true }));
     const sw = $('#meSw'); sw.innerHTML = '';
     Object.entries(PAL).forEach(([k, q]) => { const b = document.createElement('button'); b.className = 'sw' + (k === S.color ? ' on' : ''); b.style.setProperty('--c', `radial-gradient(circle at 35% 30%, rgb(${q.core.map(x => x * 255 | 0)}), rgb(${q.mid.map(x => x * 255 | 0)}) 55%, rgb(${q.edge.map(x => x * 255 | 0)}))`); b.innerHTML = `<i></i>${q.name}`;

@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;800;900&family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@800;900&family=Zen+Maru+Gothic:wght@700;900&display=swap" rel="stylesheet">
 <link href="https://api.mapbox.com/mapbox-gl-js/v3.9.0/mapbox-gl.css" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
 </head>
@@ -23,7 +23,7 @@
   <div id="map"></div>
   <div class="fade-top"></div><div class="fade-bot"></div>
   <header class="hud-top">
-    <div class="pill clock" id="clockPill"><div class="t"><b id="clk">--:--:--</b><small>JST</small></div><div class="near"><i class="live"></i><span id="nearTxt">近くの灯をさがしています</span></div></div>
+    <div class="pill clock" id="clockPill"><div class="t"><b id="clkH">--</b><i class="colon">:</i><b id="clkM">--</b><small id="clkS">--</small></div><div class="date" id="clkD"></div><div class="near"><i class="live"></i><span id="nearTxt">近くの灯をさがしています</span></div></div>
   </header>
   <div class="hud-right">
     <button class="me-btn" id="meBtn" aria-label="マイページ"></button>
@@ -45,7 +45,7 @@
   <canvas id="wcv"></canvas><div id="wlb"></div>
   <header class="w-top">
     <button class="round sm glass" id="wBack" aria-label="地図にもどる"><i data-ic="map"></i></button>
-    <div class="pill w-title"><b>ともしびワールド</b><small id="wSub">--:-- JST</small></div>
+    <div class="pill w-title"><b>ともしびワールド</b><small id="wSub">--:--</small></div>
     <button class="round sm glass" id="wHome" aria-label="全体を見る"><i data-ic="home"></i></button>
   </header>
   <div class="pill w-hint" id="wHint">ドラッグで見回す ・ 広場をタップで移動</div>
@@ -159,7 +159,7 @@
   <label class="field"><input id="crName" maxlength="12" placeholder="例：ゆず" autocomplete="off"></label>
   <div class="label">話すことば（相手には相手のことばで届きます）</div>
   <div class="chips" id="crLang"></div>
-  <div class="note"><i data-ic="shield"></i><span>年齢・性別・住所は聞きません。位置は約400mの区画までぼかして使います。</span></div>
+  <div class="note"><i data-ic="shield"></i><span>年齢・性別・住所は聞きません。位置は約400mの範囲でぼかして使います。</span></div>
   <button class="btn" id="crGo" style="margin-top:20px;flex:none" disabled>この灯でいく</button>
 </section>
 
@@ -176,9 +176,7 @@
 
 <script src="https://api.mapbox.com/mapbox-gl-js/v3.9.0/mapbox-gl.js"></script>
 <script src="data.js"></script>
-<script src="flame.js"></script>
-<script src="avatar.js"></script>
-<script src="world.js"></script>
+<script src="ava.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

@@ -28,12 +28,18 @@ svg.ic{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;str
 @keyframes ripple{to{transform:scale(3);opacity:0}}
 .float{animation:float 3.6s ease-in-out infinite}@keyframes float{50%{transform:translateY(-10px)}}
 
-/* ---- 3D avatar (sprite strips + live canvas) ---- */
-.flame.ava3d{animation:ava 2.4s steps(24) infinite}
-@keyframes ava{from{background-position:0 0}to{background-position:calc(var(--fw) * -24) 0}}
-.flame.ava3d.bust{margin:0!important;border-radius:50%}
-.ava-live{display:block;flex:none;touch-action:pan-y;-webkit-tap-highlight-color:transparent}
-.stage .ava-live{position:relative;margin-bottom:6px}
+/* ---- 3D avatar: pre-rendered frames played on the compositor (no repaint) ---- */
+.flame.ava{position:relative;display:inline-block;flex:none;width:var(--fw);height:var(--fh);overflow:hidden;pointer-events:none;background:none;animation:none;contain:layout paint}
+.ava-s,.ava-p>i{position:absolute;left:0;top:0;width:2400%;height:100%;background-size:100% 100%;background-repeat:no-repeat;animation:avaS 2.4s steps(24) infinite;animation-delay:var(--d,0s);will-change:transform;backface-visibility:hidden}
+.ava-p{position:absolute;left:25%;top:43%;width:50%;height:28.5%;overflow:hidden}
+@keyframes avaS{to{transform:translateX(-100%)}}
+.flame.ava.bust{margin:0!important;border-radius:50%}
+.ava-hero{position:relative;flex:none;touch-action:pan-y;-webkit-tap-highlight-color:transparent;cursor:grab}
+.ava-hero>.flame.ava{position:absolute;inset:0;transition:opacity .2s}
+.ava-hero.hop{animation:hop .55s var(--sp)}
+@keyframes hop{35%{transform:translateY(-14px) scale(1.04,.97)}70%{transform:translateY(2px) scale(.98,1.02)}}
+.ava-live{position:absolute;inset:0;display:block;transition:opacity .25s}.ava-live.out{opacity:0}
+.stage .ava-hero{margin-bottom:6px}
 /* ---- realistic flame sprite ---- */
 .flame{display:inline-block;flex:none;width:var(--fw);height:var(--fh);background-repeat:no-repeat;background-size:calc(var(--fw) * 24) 100%;animation:flame 1.2s steps(24) infinite;pointer-events:none}
 @keyframes flame{from{background-position:0 0}to{background-position:calc(var(--fw) * -24) 0}}
@@ -196,7 +202,7 @@ svg.ic{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;str
 .mk.me .ring{position:absolute;left:50%;bottom:-6px;width:56px;height:20px;margin-left:-28px;border-radius:50%;border:2px solid rgba(255,210,122,.9);animation:mring 2.4s ease-out infinite;pointer-events:none}
 .mk.me .ring.r2{animation-delay:1.2s}
 @keyframes mring{0%{transform:scale(.4);opacity:1}100%{transform:scale(2.6);opacity:0}}
-.mk.ping .flame{animation:flame 1.2s steps(24) infinite,ping .6s var(--sp)}.mk.ping .ava3d{animation:ava 2.4s steps(24) infinite,ping .6s var(--sp)}
+.mk.ping .flame{animation:ping .6s var(--sp)}
 @keyframes ping{40%{transform:scale(1.35) translateY(-6px)}}
 .fxt{position:absolute;left:50%;top:-12px;transform:translateX(-50%);white-space:nowrap;font-weight:900;font-size:14px;color:var(--goldInk);background:linear-gradient(180deg,#FFEDC2,#FFD27A);padding:8px 14px;border-radius:999px;box-shadow:0 3px 0 var(--goldD),0 10px 20px rgba(255,190,90,.35);animation:fxt 1.4s var(--ez) forwards;pointer-events:none}
 @keyframes fxt{0%{opacity:0;transform:translate(-50%,10px) scale(.6)}20%{opacity:1;transform:translate(-50%,-10px) scale(1)}100%{opacity:0;transform:translate(-50%,-64px)}}
@@ -373,4 +379,100 @@ svg.ic{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;str
 #err{position:fixed;z-index:300;left:var(--u);right:var(--u);bottom:calc(var(--sB) + 16px);padding:12px var(--u);border-radius:20px;background:#E8456F;color:#fff;font-size:12px;display:none}
 .pts-pop{position:fixed;z-index:175;left:50%;top:40%;transform:translate(-50%,-50%);font-size:48px;font-weight:900;font-family:"M PLUS Rounded 1c",sans-serif;color:#FFF3D6;-webkit-text-stroke:2px #E9A73E;text-shadow:0 5px 0 #9A6A1E,0 0 30px rgba(255,210,122,.7);pointer-events:none;animation:ptsp 1.3s var(--sp) forwards}
 @keyframes ptsp{0%{transform:translate(-50%,-50%) scale(.2);opacity:0}30%{transform:translate(-50%,-50%) scale(1.15);opacity:1}70%{transform:translate(-50%,-60%) scale(1)}100%{transform:translate(-50%,-110%);opacity:0}}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}.flame{animation:flame 1.2s steps(24) infinite!important}.ava3d{animation:ava 2.4s steps(24) infinite!important}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}.ava-s,.ava-p>i{animation:avaS 2.4s steps(24) infinite!important;animation-delay:var(--d,0s)!important}}
+
+/* =====================================================================
+   Design refresh — "夜のOZ" premium layer
+   ・光の縁（グラデーションの細い縁）で、すりガラスに厚みと質感
+   ・和文の詰め（palt）と数字の等幅で、文字をきれいに
+   ・ぼかし（backdrop-filter）は地図・ワールドの上だけに絞って軽く
+   ===================================================================== */
+:root{
+  --edge:linear-gradient(160deg,rgba(255,255,255,.26),rgba(255,255,255,.06) 38%,rgba(255,255,255,.02) 62%,rgba(255,231,174,.14));
+  --edgeG:linear-gradient(160deg,rgba(255,240,205,.9),rgba(255,210,122,.35) 45%,rgba(255,210,122,.08));
+  --fill:linear-gradient(180deg,rgba(255,255,255,.075),rgba(255,255,255,.03));
+  --fillHi:linear-gradient(180deg,rgba(255,255,255,.11),rgba(255,255,255,.045));
+  --e1:0 1px 0 rgba(255,255,255,.06) inset,0 10px 24px -8px rgba(2,4,20,.55);
+  --e2:0 1px 0 rgba(255,255,255,.08) inset,0 24px 48px -16px rgba(2,4,20,.7),0 2px 6px rgba(2,4,20,.3);
+}
+body{font-feature-settings:"palt" 1;letter-spacing:.02em;text-rendering:optimizeLegibility}
+h1,h2,h3,.cr-title,.st-title,.onb-txt h2{letter-spacing:.04em;font-feature-settings:"palt" 1}
+.num,.clock,.idcard .stats b,.wcard .cd b{font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1}
+
+/* glass surfaces: light-catching hairline edge, no costly blur on static backgrounds */
+.glass,.card,.list,.note,.swatches,.rc,.wcard,.stamp,.seg,.onb-txt,.sys{
+  border:1px solid transparent!important;
+  background:var(--fill) padding-box,var(--edge) border-box;
+  backdrop-filter:none;-webkit-backdrop-filter:none}
+.list,.swatches,.onb-txt{box-shadow:var(--e2)}
+.rc,.wcard,.stamp{box-shadow:var(--e1),0 4px 0 rgba(2,4,20,.45)}
+.rc:active,.wcard:active,.stamp:active{box-shadow:var(--e1),0 0 0 rgba(2,4,20,.45)}
+.rc::after,.wcard::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,0) 40%)}
+.field,.search{border:1px solid transparent;background:linear-gradient(180deg,rgba(4,6,24,.42),rgba(4,6,24,.28)) padding-box,linear-gradient(180deg,rgba(255,255,255,.04),rgba(255,255,255,.14)) border-box}
+.field:focus-within{background:linear-gradient(180deg,rgba(4,6,24,.42),rgba(4,6,24,.28)) padding-box,var(--edgeG) border-box;border-color:transparent}
+.chip{border:1px solid transparent;background:var(--fill) padding-box,var(--edge) border-box}
+.chip.on{background:linear-gradient(180deg,#FFF1CE,#FFD27A 70%,#F6BE58) padding-box,var(--edgeG) border-box}
+.obub{border:1px solid transparent;background:linear-gradient(180deg,rgba(40,40,100,.86),rgba(22,22,64,.86)) padding-box,var(--edge) border-box;backdrop-filter:none;-webkit-backdrop-filter:none}
+.msg .bb{border:1px solid transparent;background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.05)) padding-box,var(--edge) border-box;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:var(--e1)}
+.label{font-size:12px;letter-spacing:.14em;color:#9AA3CF;display:flex;align-items:center;gap:10px}
+.label::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,rgba(255,255,255,.12),rgba(255,255,255,0))}
+
+/* gold buttons: a little more jewel-like */
+.btn{background:linear-gradient(180deg,#FFF3D6 0%,#FFD98A 42%,#F6BA50 100%);text-shadow:0 1px 0 rgba(255,255,255,.35)}
+.btn::after{content:"";position:absolute;left:12px;right:12px;top:4px;height:42%;border-radius:22px 22px 14px 14px;background:linear-gradient(rgba(255,255,255,.55),rgba(255,255,255,0));pointer-events:none}
+.btn.ghost::after,.btn.silver::after{opacity:.35}
+.btn:disabled{filter:saturate(.25) brightness(.55)}
+
+/* overlays on the live map / world keep a light blur (they need it) */
+.pill,.round.glass,.wd,.w-panel,#toast{backdrop-filter:blur(14px) saturate(1.5);-webkit-backdrop-filter:blur(14px) saturate(1.5)}
+.pill,.round.glass,.wd{border:1px solid transparent;background:linear-gradient(180deg,rgba(18,24,58,.72),rgba(10,14,40,.66)) padding-box,var(--edge) border-box}
+.sheet{background:linear-gradient(180deg,rgba(40,36,96,.97),rgba(14,16,44,.985));border-top:0;box-shadow:0 -1px 0 rgba(255,255,255,.16),0 -24px 60px rgba(0,0,0,.5)}
+#scrim{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(3,5,16,.62)}
+
+/* home: a real clock face — big, calm, centered */
+.clock{padding:10px 26px 10px;gap:4px;border-radius:30px;align-items:center;
+  background:radial-gradient(120% 140% at 50% 0%,rgba(70,76,160,.55),rgba(14,18,48,.72) 60%) padding-box,linear-gradient(180deg,rgba(255,255,255,.32),rgba(255,255,255,.05) 50%,rgba(255,210,122,.25)) border-box;
+  box-shadow:0 18px 40px -10px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.12),inset 0 -12px 24px rgba(0,0,0,.18)}
+.clock .t{display:flex;align-items:baseline;gap:2px;line-height:1}
+.clock .t b{font-size:40px;font-weight:900;letter-spacing:.01em;background:linear-gradient(180deg,#FFFFFF 10%,#E8F0FF 55%,#AEB9E8);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 10px rgba(160,180,255,.25))}
+.clock .colon{font-style:normal;font-size:34px;font-weight:900;color:var(--gold);margin:0 1px;transform:translateY(-3px);animation:colon 1s steps(2,jump-none) infinite;text-shadow:0 0 12px rgba(255,210,122,.7)}
+@keyframes colon{50%{opacity:.25}}
+.clock .t small{font-size:14px;font-weight:900;color:var(--gold);letter-spacing:.04em;margin-left:6px;min-width:18px}
+.clock .date{font-size:11px;font-weight:900;letter-spacing:.18em;color:#AFB8E6}
+.clock .near{margin-top:2px;padding:3px 10px;border-radius:999px;background:rgba(255,210,122,.1);color:var(--gold2);font-size:11px;font-weight:900}
+.mapboxgl-ctrl-top-left{top:calc(var(--sT) + 130px)!important}
+.hud-right{top:calc(var(--sT) + 22px)}
+
+/* dock: floating frosted tab bar with the lantern button in the middle */
+.dock{left:var(--u);right:var(--u);bottom:calc(var(--sB) + 14px);height:84px;align-items:center;gap:0;justify-content:space-around;border-radius:32px;
+  background:linear-gradient(180deg,rgba(26,30,74,.78),rgba(12,14,42,.84)) padding-box,var(--edge) border-box;border:1px solid transparent;
+  backdrop-filter:blur(16px) saturate(1.5);-webkit-backdrop-filter:blur(16px) saturate(1.5);box-shadow:0 20px 44px -12px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.1)}
+.dock .orb{flex:1;gap:4px}
+.dock .orb .oc{width:50px;height:50px;background:none;border:0;box-shadow:none}
+.dock .orb .oc::after{display:none}
+.dock .orb .oc svg{width:38px;height:38px}
+.dock .orb:active .oc{transform:scale(.9);box-shadow:none}
+.dock .orb span{font-size:11px}
+.dock .orb.fire{flex:none;width:104px;transform:translateY(-26px)}
+.dock .orb.fire .oc{width:92px;height:92px;border:0;
+  background:radial-gradient(120% 120% at 32% 15%,#4C44A8 0%,#221C66 50%,#100C3A 100%) padding-box,conic-gradient(from 200deg,#FFF1CE,#FFD27A,#E9A73E,#FFE7AE,#FFF1CE) border-box;border:2.5px solid transparent;
+  box-shadow:0 0 0 6px rgba(10,14,40,.9),0 0 34px rgba(255,210,122,.5),0 16px 30px rgba(0,0,0,.55),inset 0 -10px 18px rgba(0,0,0,.4)}
+.dock .orb.fire:active .oc{transform:scale(.94)}
+.dock .orb.fire span{margin-top:2px}
+.fade-bot{height:220px}
+.hud-side{bottom:calc(var(--sB) + 136px)}
+
+/* map markers: light (no blur), smaller others / slightly larger me */
+.mk-b{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(12,16,44,.86);padding:6px 11px;font-size:11px;max-width:136px;box-shadow:0 2px 0 rgba(0,0,0,.35),0 8px 16px rgba(0,0,0,.25)}
+.mk.me .mk-b{font-size:12px;padding:7px 13px}
+.mk .flame{filter:none}
+.mk-s{width:24px;height:6px}
+.mk.me .ring{width:46px;height:16px;margin-left:-23px}
+.mk::before{content:"";position:absolute;left:50%;bottom:4px;width:44px;height:44px;margin-left:-22px;border-radius:50%;background:radial-gradient(closest-side,rgba(255,180,90,.35),rgba(255,180,90,0));pointer-events:none}
+.mk{position:relative}
+
+/* id card shine is a compositor-only rotation; keep it but soften */
+.idcard::before{opacity:.8}
+
+/* pages that are off-screen don't animate */
+.page:not(.on) .ava-s,.page:not(.on) .ava-p>i{animation-play-state:paused}

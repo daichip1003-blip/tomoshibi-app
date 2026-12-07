@@ -7,21 +7,18 @@
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const AV = window.Avatar;
-  // characters: the 3D avatar (pre-rendered strip) everywhere a face is shown; plain fire otherwise
-  const F = (c, s, face = true, o = {}) => (face && AV) ? AV.el(c, s, o) : window.Flame.el(c, s, face, o);
-  // big hero spots get the live, touchable 3D avatar (one WebGL canvas at a time)
-  const LIVE = new Set();
+  // characters: pre-rendered 3D avatar everywhere (image playback, very light)
+  const F = (c, s, face = true, o = {}) => AV.el(c, s, o);
+  // big hero spots: touchable avatar (tap = react, drag = real 3D, loaded only then)
+  const HEROES = new Set();
   function liveAv(host, c, size, o = {}) {
-    LIVE.forEach(l => { if (!l.cv.isConnected) { l.ctl.stop(); LIVE.delete(l); } });
-    if (!AV) { host.appendChild(F(c, size)); return null; }
-    const cv = document.createElement('canvas'); cv.className = 'ava-live' + (o.cls ? ' ' + o.cls : '');
-    cv.style.width = size + 'px'; cv.style.height = Math.round(size * 1.25) + 'px';
-    host.appendChild(cv);
-    const ctl = AV.mount(cv, { color: c, expr: o.expr || 'nikkori', floor: o.floor ?? 1, spark: o.spark ?? 1, frame: o.frame || 1.75, maxPixels: 200000 });
-    if (!ctl.ok) { cv.remove(); host.appendChild(F(c, size)); return null; }
-    LIVE.add({ cv, ctl }); return ctl;
+    HEROES.forEach(h => { if (!h.el.isConnected) { h.stop(); HEROES.delete(h); } });
+    const h = AV.hero(host, c, size, { expr: o.expr, rotate: !!o.rotate, cls: o.cls });
+    HEROES.add(h); return h;
   }
-  const D = window.TD, PAL = AV ? AV.PAL : window.Flame.PAL;
+  // load a script once, on demand
+  const need = (() => { const m = {}; return src => m[src] || (m[src] = new Promise((res, rej) => { const e = document.createElement('script'); e.src = src; e.async = false; e.onload = res; e.onerror = () => { delete m[src]; rej(new Error(src + ' を読み込めませんでした')); }; document.head.appendChild(e); })); })();
+  const D = window.TD, PAL = AV.PAL;
 
   // ---------- errors ----------
   const showErr = m => { const e = $('#err'); e.textContent = m; e.style.display = 'block'; clearTimeout(showErr.t); showErr.t = setTimeout(() => e.style.display = 'none', 8000); };
@@ -174,7 +171,7 @@
     goCreateUpd();
   }
   function goCreateUpd() {
-    const f = $('#crFlame'); if (crLive && f.contains(crLive.cv)) { crLive.ctl.setColor(crColor); crLive.ctl.react('kirakira'); } else { f.innerHTML = ''; const ctl = liveAv(f, crColor, 168); crLive = ctl ? { ctl, cv: f.querySelector('canvas') } : null; }
+    const f = $('#crFlame'); if (crLive && f.contains(crLive.el)) { crLive.setColor(crColor); crLive.react('kirakira'); } else { f.innerHTML = ''; crLive = liveAv(f, crColor, 168, { rotate: true }); }
     const p = PAL[crColor]; $('#crGlow').style.setProperty('--gc', `rgba(${p.mid.map(x => x * 255 | 0)},.4)`);
     [...$('#crSw').children].forEach((b, i) => b.classList.toggle('on', Object.keys(PAL)[i] === crColor));
   }
@@ -205,10 +202,15 @@
 
   // ---------- home / map ----------
   let map = null, me = [139.7671, 35.6812], meMarker = null, nearMarkers = [], homeReady = false;
-  const STEP = 0.004, snap = v => Math.round(v / STEP) * STEP;
+  // 位置のぼかし：本当の位置を中心とした直径約400mの円の中のランダムな点に置く（端末の中だけで計算、日ごとに変わる）
+  function blur(lng, lat) {
+    const today = dayKey(jst());
+    if (!S.fuzz || S.fuzz.d !== today) { const a = Math.random() * Math.PI * 2, r = 200 * Math.sqrt(Math.random()); S.fuzz = { d: today, x: Math.cos(a) * r, y: Math.sin(a) * r }; save(); }
+    return [lng + S.fuzz.x / (111320 * Math.cos(lat * Math.PI / 180)), lat + S.fuzz.y / 110540];
+  }
   async function locate() {
     if (!navigator.geolocation) return;
-    await new Promise(r => navigator.geolocation.getCurrentPosition(p => { me = [snap(p.coords.longitude), snap(p.coords.latitude)]; r(); }, () => r(), { timeout: 6000, maximumAge: 300000 }));
+    await new Promise(r => navigator.geolocation.getCurrentPosition(p => { me = blur(p.coords.longitude, p.coords.latitude); r(); }, () => r(), { timeout: 6000, maximumAge: 300000 }));
   }
   async function enterHome() {
     show('home'); applyTheme();
@@ -233,7 +235,7 @@
   function marker(status, color, mine) {
     const e = document.createElement('div'); e.className = 'mk' + (mine ? ' me' : '');
     e.innerHTML = `<div class="mk-b">${esc(status)}</div>`;
-    const f = F(color, mine ? 62 : 44); e.appendChild(f);
+    const f = F(color, mine ? 50 : 31); e.appendChild(f);
     const s = document.createElement('i'); s.className = 'mk-s'; e.appendChild(s);
     if (mine) e.insertAdjacentHTML('beforeend', '<i class="ring"></i><i class="ring r2"></i>');
     return e;
@@ -283,7 +285,10 @@
   $('#worldFromRooms').onclick = () => { closePage(); enterWorld(); };
 
   // clock
-  setInterval(() => { $('#clk').textContent = jstStr(); $('#wSub').textContent = jstStr(false) + ' JST'; const d = jst(); if (d.getUTCSeconds() === 0) { applyTheme(); eventCheck(d); } updateCountdowns(); }, 1000);
+  const WD = '日月火水木金土';
+  function tickClock() { const n = new Date(); $('#clkH').textContent = pad(n.getHours()); $('#clkM').textContent = pad(n.getMinutes()); $('#clkS').textContent = pad(n.getSeconds()); $('#clkD').textContent = `${n.getMonth() + 1}月${n.getDate()}日（${WD[n.getDay()]}）`; $('#wSub').textContent = `${pad(n.getHours())}:${pad(n.getMinutes())}`; }
+  tickClock();
+  setInterval(() => { if (!document.hidden) tickClock(); const d = jst(); if (d.getUTCSeconds() === 0) { applyTheme(); eventCheck(d); } updateCountdowns(); }, 1000);
 
   // simulated "見てるよ" from others
   function startWatchers() {
@@ -324,9 +329,10 @@
   async function enterWorld() {
     if (inWorld) return; inWorld = true; V([20, 40]);
     const w = $('#warp');
+    const lib = Promise.all([need('flame.js'), need('world.js')]).catch(e => { showErr(e.message); return null; });
     if (map) { map.flyTo({ center: me, zoom: 1.4, pitch: 0, bearing: 0, duration: 1900, essential: true }); await sleep(1250); }
     streaks(); w.className = 'in'; await sleep(900);
-    if (!initWorld()) { w.className = 'out'; inWorld = false; return; }
+    if (!(await lib) || !initWorld()) { w.className = 'out'; inWorld = false; return; }
     show('world'); World.setTheme(phase()); World.start(); World.intro();
     $('#wPanel').classList.remove('on'); $('#wStrip').classList.remove('off'); $('#wHint').style.opacity = 1; setTimeout(() => $('#wHint').style.opacity = 0, 5000);
     w.className = 'out';
@@ -548,7 +554,7 @@
     const lg = $('#meLang'); lg.innerHTML = ''; D.LANGS.forEach(l => { const c = document.createElement('button'); c.className = 'chip' + (l.id === S.lang ? ' on' : ''); c.textContent = l.name; c.onclick = () => { S.lang = l.id; save(); V(8); renderMe(); }; lg.appendChild(c); });
     $$('#meTheme .chip').forEach(c => { c.classList.toggle('on', c.dataset.v === S.theme); c.onclick = () => { S.theme = c.dataset.v; save(); V(8); applyTheme(); renderMe(); }; });
     const P = [
-      ['pin', '#74C0FC', '位置はぼかして使う', '正確な位置は保存せず、約400mの区画に丸めて表示します。', 1],
+      ['pin', '#74C0FC', '位置はぼかして使う', '正確な位置は保存せず、約400mの範囲のどこかに置き直して表示します。', 1],
       ['device', '#8E7CFF', '記録はこの端末の中だけ', '呼び名・会話・ポイントは、いまはこの端末にだけ保存されます。', 1],
       ['cloud', '#63E6BE', '外に送るのは最小限', '地図（Mapbox）・翻訳（MyMemory）・動画（YouTube）を使うときだけ、必要な情報を送ります。', 1],
       ['shield', '#FFD27A', '荒らしを入りにくく', '吹き出しは20文字まで。通報・ブロックはサーバー版で追加します。', 0],

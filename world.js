@@ -332,7 +332,7 @@ float tw=0.5+0.5*sin(uTime*(2.5+aC.a*3.0)+aC.a*50.0);vC=vec4(aC.rgb,tw);gl_Posit
   function overview() { auto = true; goal.tgt = [0, 34, 0]; goal.dist = 140; goal.pitch = 0.3; emit('overview'); }
 
   // ---------- render ----------
-  function resize() { DPR = Math.min(G.devicePixelRatio || 1, 2); const r = cv.getBoundingClientRect(); W = r.width; H = r.height; cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR); }
+  function resize() { DPR = Math.min(G.devicePixelRatio || 1, 1.75); const r = cv.getBoundingClientRect(); W = r.width; H = r.height; cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR); }
   function frame(now) {
     if (!running) return; raf = requestAnimationFrame(frame);
     const t = (now - t0) / 1000, dt = Math.min(0.05, (now - last) / 1000 || 0.016); last = now;
@@ -469,7 +469,7 @@ float tw=0.5+0.5*sin(uTime*(2.5+aC.a*3.0)+aC.a*50.0);vC=vec4(aC.rgb,tw);gl_Posit
     if (!G.Avatar || !P.spr) return;
     const cols = [...new Set(flames.filter(f => f.av).map(f => f.col))];
     cols.forEach(c => {
-      const res = G.Avatar.strip(c, 150, 'nikkori');
+      const res = G.Avatar.strip(c);
       const up = () => {
         let t = SPR[c] && SPR[c].tex;
         if (!t) t = gl.createTexture();
@@ -481,7 +481,7 @@ float tw=0.5+0.5*sin(uTime*(2.5+aC.a*3.0)+aC.a*50.0);vC=vec4(aC.rgb,tw);gl_Posit
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
         SPR[c] = { tex: t, n: res.n };
       };
-      up(); res.ready(up);
+      res.ready(up);
     });
   }
   function setMeSprite(c) { if (G.Avatar && P.spr && !SPR[c]) { flames.push({ av: 1, col: c, ghost: 1 }); loadSprites(); flames.pop(); } }

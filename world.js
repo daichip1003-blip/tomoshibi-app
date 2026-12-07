@@ -127,6 +127,9 @@ void main(){vUv=aQ*0.5+0.5;vec3 p=uC+uR*aQ.x*uS.x*0.5+uU*vUv.y*uS.y;gl_Position=
 void main(){vec2 q=vUv-vec2(0.5);float r=length(q)*2.0;float a=exp(-r*r*4.0)*uA*(1.0-smoothstep(0.8,1.0,r));gl_FragColor=vec4(uCol*a,0.0);}`;
   const SHADOW_FS = `precision mediump float;varying vec2 vUv;uniform float uA;uniform vec3 uCol;
 void main(){float r=length(vUv-vec2(0.5))*2.0;float a=pow(max(1.0-r,0.0),2.0)*uA;gl_FragColor=vec4(uCol*a,a);}`;
+  // 3D avatar sprites (frames rendered by Avatar into a strip texture)
+  const SPR_FS = `precision mediump float;varying vec2 vUv;uniform sampler2D uTex;uniform float uF,uN,uA;
+void main(){vec2 uv=vec2((uF+clamp(vUv.x,0.002,0.998))/uN,1.0-vUv.y);gl_FragColor=texture2D(uTex,uv)*uA;}`;
   const PT_VS = `attribute vec3 aP;attribute vec4 aC;uniform mat4 uVP;uniform vec3 uCam;uniform float uTime,uPx;varying vec4 vC;
 void main(){vec3 p=aP;p.y=mod(aP.y+uTime*(0.6+aC.a*1.2),90.0);p.x+=sin(uTime*0.4+aC.a*20.0)*1.5;
 float tw=0.5+0.5*sin(uTime*(2.0+aC.a*3.0)+aC.a*40.0);vC=vec4(aC.rgb,tw);gl_Position=uVP*vec4(p,1.0);
@@ -393,11 +396,20 @@ float tw=0.5+0.5*sin(uTime*(2.5+aC.a*3.0)+aC.a*50.0);vC=vec4(aC.rgb,tw);gl_Posit
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     p = P.flame; gl.useProgram(p.p); bindQuad(p); gl.uniformMatrix4fv(p.u.uVP, false, VP); gl.uniform3fv(p.u.uR, rightH); gl.uniform3fv(p.u.uU, [0, 1, 0]);
     const fs = flames.map(f => ({ f, d: V3.dot(V3.sub(f.p, camPos), V3.sub(f.p, camPos)) })).sort((a, b) => b.d - a.d);
+    let cur = p;
     for (const { f } of fs) {
       const y = f.p[1] + (f.bob !== undefined && !f.me ? Math.sin(t * 1.4 + f.bob) * 0.7 : 0); f.cy = y;
-      const pal = G.Flame.PAL[f.col];
-      gl.uniform3fv(p.u.uC, [f.p[0], y, f.p[2]]); gl.uniform2fv(p.u.uS, [f.w, f.h]);
-      gl.uniform1f(p.u.uT, ((t * f.speed / 1.6) + f.seed) % 1); gl.uniform1f(p.u.uSeed, f.seed); gl.uniform3fv(p.u.uCore, pal.core); gl.uniform3fv(p.u.uMid, pal.mid); gl.uniform3fv(p.u.uEdge, pal.edge); gl.uniform3fv(p.u.uBase, pal.base); gl.uniform1f(p.u.uFace, f.face); gl.uniform1f(p.u.uAlpha, f.a);
+      const sp = f.av && SPR[f.col];
+      const want = sp ? P.spr : P.flame;
+      if (want !== cur) { cur = want; gl.useProgram(cur.p); bindQuad(cur); gl.uniformMatrix4fv(cur.u.uVP, false, VP); gl.uniform3fv(cur.u.uR, rightH); gl.uniform3fv(cur.u.uU, [0, 1, 0]); }
+      gl.uniform3fv(cur.u.uC, [f.p[0], y, f.p[2]]); gl.uniform2fv(cur.u.uS, [f.w, f.h]);
+      if (sp) {
+        gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, sp.tex); gl.uniform1i(cur.u.uTex, 0);
+        gl.uniform1f(cur.u.uF, Math.floor((((t * f.speed * 0.9) / G.Avatar.LOOP + f.seed) % 1) * sp.n)); gl.uniform1f(cur.u.uN, sp.n); gl.uniform1f(cur.u.uA, f.a);
+      } else {
+        const pal = G.Flame.PAL[f.col];
+        gl.uniform1f(cur.u.uT, ((t * f.speed / 1.6) + f.seed) % 1); gl.uniform1f(cur.u.uSeed, f.seed); gl.uniform3fv(cur.u.uCore, pal.core); gl.uniform3fv(cur.u.uMid, pal.mid); gl.uniform3fv(cur.u.uEdge, pal.edge); gl.uniform3fv(cur.u.uBase, pal.base); gl.uniform1f(cur.u.uFace, f.face); gl.uniform1f(cur.u.uAlpha, f.a);
+      }
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
     // glass
@@ -451,25 +463,48 @@ float tw=0.5+0.5*sin(uTime*(2.5+aC.a*3.0)+aC.a*50.0);vC=vec4(aC.rgb,tw);gl_Posit
     }
   }
 
+  // ---------- avatar sprite textures ----------
+  const SPR = {};
+  function loadSprites() {
+    if (!G.Avatar || !P.spr) return;
+    const cols = [...new Set(flames.filter(f => f.av).map(f => f.col))];
+    cols.forEach(c => {
+      const res = G.Avatar.strip(c, 150, 'nikkori');
+      const up = () => {
+        let t = SPR[c] && SPR[c].tex;
+        if (!t) t = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, t);
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, res.canvas);
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        SPR[c] = { tex: t, n: res.n };
+      };
+      up(); res.ready(up);
+    });
+  }
+  function setMeSprite(c) { if (G.Avatar && P.spr && !SPR[c]) { flames.push({ av: 1, col: c, ghost: 1 }); loadSprites(); flames.pop(); } }
+
   // ---------- public ----------
   function init(canvas, labelLayer) {
     cv = canvas; labels = labelLayer;
     gl = cv.getContext('webgl', { antialias: true, alpha: false, premultipliedAlpha: true });
     if (!gl) return false;
     P.mesh = prog(MESH_VS, MESH_FS); P.sky = prog(FS_VS, SKY_FS); P.ground = prog(GROUND_VS, GROUND_FS);
-    P.glow = prog(BB_VS, GLOW_FS); P.shadow = prog(BB_VS, SHADOW_FS); P.flame = prog(BB_VS, G.Flame.FLAME_FS); P.pts = prog(PT_VS, PT_FS); P.aura = prog(AURA_VS, PT_FS);
+    P.glow = prog(BB_VS, GLOW_FS); P.shadow = prog(BB_VS, SHADOW_FS); P.flame = prog(BB_VS, G.Flame.FLAME_FS); if (G.Avatar) P.spr = prog(BB_VS, SPR_FS); P.pts = prog(PT_VS, PT_FS); P.aura = prog(AURA_VS, PT_FS);
     quad = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
     bbq = quad;
     ground = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, ground); const S = 700; gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-S, 0, -S, S, 0, -S, -S, 0, S, S, 0, S]), gl.STATIC_DRAW);
     gl.enable(gl.CULL_FACE); gl.disable(gl.CULL_FACE);
-    build(); setTheme(theme); makeLabels(); bindInput(); resize();
+    build(); setTheme(theme); makeLabels(); bindInput(); resize(); loadSprites();
     G.addEventListener('resize', () => running && resize());
     return true;
   }
   function start() { if (running || !gl) return; running = true; t0 = t0 || performance.now(); last = performance.now(); raf = requestAnimationFrame(frame); }
   function stop() { running = false; cancelAnimationFrame(raf); }
   function intro() { cam.dist = 460; cam.pitch = 1.15; cam.yaw = goal.yaw - 1.2; cam.tgt = [0, 40, 0]; overview(); }
-  function setMe(o) { if (!me) return; if (o.color) me.col = o.color; if (o.status) { me.label = o.status; const l = LB.find(x => x.f === me); if (l) l.e.textContent = o.status; } }
+  function setMe(o) { if (!me) return; if (o.color) { me.col = o.color; setMeSprite(o.color); } if (o.status) { me.label = o.status; const l = LB.find(x => x.f === me); if (l) l.e.textContent = o.status; } }
   function setCounts(map) { DISTRICTS.forEach(d => { d.count = map[d.id] || d.count; }); if (labels) makeLabels(); }
   G.World = { init, start, stop, intro, flyTo, overview, focusWhale: () => focus(whale.p, 78, 0.18), focus, setTheme, setMe, setCounts, DISTRICTS, on: (e, f) => (listeners[e] = listeners[e] || []).push(f), get ok() { return !!gl; } };
 })(window);

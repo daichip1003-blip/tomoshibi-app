@@ -561,3 +561,66 @@ h1,h2,h3,.cr-title,.st-title,.onb-txt h2{letter-spacing:.04em;font-feature-setti
 @keyframes bob{50%{transform:translateY(-6px)}}
 .btag{position:absolute;right:12%;top:18px;padding:6px 12px;border-radius:999px;font-size:11px;font-weight:900;color:#fff;background:linear-gradient(180deg,#5A3E8E,#3A2668);box-shadow:0 8px 18px rgba(20,10,50,.5),inset 0 1px 0 rgba(255,255,255,.25);transform:translateY(-4px)}
 .page:not(.on) .bub{animation-play-state:paused}
+
+/* =====================================================================
+   Home v3 — 丸い時計（日の入り→夜明けの輪）・5つのタブ・夜の地図
+   ===================================================================== */
+.hud-top{flex-direction:column;align-items:center;gap:8px;top:calc(var(--sT) + 10px)}
+.dial-wrap{position:relative;width:100%;display:flex;justify-content:center}
+.dial{position:relative;width:176px;height:176px;border-radius:50%;
+  background:radial-gradient(circle at 50% 38%,rgba(60,70,150,.55),rgba(16,20,56,.78) 62%,rgba(10,12,40,.86)) padding-box,linear-gradient(160deg,rgba(255,255,255,.4),rgba(255,255,255,.06) 45%,rgba(255,210,122,.3)) border-box;
+  border:1.5px solid transparent;backdrop-filter:blur(10px) saturate(1.4);-webkit-backdrop-filter:blur(10px) saturate(1.4);
+  box-shadow:0 24px 48px -14px rgba(0,0,0,.7),inset 0 2px 0 rgba(255,255,255,.14),inset 0 -18px 30px rgba(0,0,0,.25)}
+.dial::before{content:"";position:absolute;inset:22px;border-radius:50%;background:radial-gradient(circle at 50% 30%,rgba(255,255,255,.08),rgba(255,255,255,0) 60%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
+.dial .ring{position:absolute;inset:-1px;width:calc(100% + 2px);height:calc(100% + 2px);overflow:visible}
+.dial .trk{fill:none;stroke:rgba(255,255,255,.08);stroke-width:7}
+.dial .arc{fill:none;stroke:url(#dialG);stroke-width:7;stroke-linecap:round;stroke-dasharray:50 100;filter:drop-shadow(0 0 6px rgba(120,160,255,.55));transition:stroke-dasharray 1s var(--ez)}
+.dial .dot{fill:#FFF3D6;filter:drop-shadow(0 0 6px #FFD27A) drop-shadow(0 0 12px rgba(255,210,122,.8))}
+.dial.day .arc{stroke:#FFD27A}
+.dial .face{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.dial .t{display:flex;align-items:baseline;line-height:1}
+.dial .t b{font-family:"M PLUS Rounded 1c",sans-serif;font-size:46px;font-weight:900;letter-spacing:.01em;background:linear-gradient(180deg,#FFF6DC 0%,#FFD98A 45%,#F2B04A 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 12px rgba(255,190,90,.35));font-variant-numeric:tabular-nums}
+.dial .colon{font-style:normal;font-size:38px;font-weight:900;color:#FFD98A;margin:0 1px;transform:translateY(-4px);animation:colon 1s steps(2,jump-none) infinite}
+.dial small{font-size:11px;font-weight:900;color:var(--silver);letter-spacing:.08em;max-width:130px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dial-side{position:absolute;top:6px;display:flex;flex-direction:column;gap:2px;font-weight:900;text-shadow:0 1px 8px rgba(0,0,0,.6)}
+.dial-side.l{right:calc(50% + 92px);align-items:flex-end}.dial-side.r{left:calc(50% + 92px);align-items:flex-start}
+.dial-side span{display:flex;align-items:center;gap:4px;font-size:11px;color:var(--silver)}
+.dial-side svg.ic{width:15px;height:15px;color:var(--gold)}
+.dial-side b{font-size:13px;color:var(--silver);font-variant-numeric:tabular-nums}
+.near-pill{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 12px;border-radius:999px;font-size:11px;font-weight:900;color:var(--gold2);background:rgba(10,14,40,.66);border:1px solid rgba(255,210,122,.25);box-shadow:0 6px 14px rgba(0,0,0,.35)}
+.hud-right{top:calc(var(--sT) + 150px)}
+.hud-side{bottom:calc(var(--sB) + 118px)}
+.round.dim{font-family:"M PLUS Rounded 1c",sans-serif;font-size:14px;font-weight:900;color:var(--gold2);letter-spacing:.04em}
+.mapboxgl-ctrl-top-left{top:calc(var(--sT) + 226px)!important}
+
+/* 5 tabs, lantern in the middle */
+.dock.tabs{height:74px;bottom:calc(var(--sB) + 12px);left:12px;right:12px;padding:0 6px;justify-content:space-between;border-radius:30px}
+.tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;color:#AEB7E2;font-size:10px;font-weight:900;letter-spacing:.02em;transition:transform .15s var(--ez),color .2s}
+.tab svg.ic{width:25px;height:25px;stroke-width:2}
+.tab:active{transform:scale(.9);color:var(--gold2)}
+.dock.tabs .orb.fire{flex:none;width:92px;transform:translateY(-24px)}
+.dock.tabs .orb.fire .oc{width:84px;height:84px}
+.dock.tabs .orb.fire span{font-size:10px}
+
+/* my 400m disk label */
+.disk-l{font-family:"M PLUS Rounded 1c",sans-serif;font-size:13px;font-weight:900;color:#FFE7AE;text-shadow:0 0 10px rgba(255,190,90,.9),0 1px 2px rgba(0,0,0,.6);pointer-events:none;letter-spacing:.04em}
+.mk-b{border-radius:14px;padding:7px 12px;background:rgba(16,20,52,.82);border:1px solid rgba(255,255,255,.2)}
+.mk-b::after{content:"";position:absolute;left:50%;bottom:-5px;width:9px;height:9px;margin-left:-5px;background:inherit;border-right:1px solid rgba(255,255,255,.2);border-bottom:1px solid rgba(255,255,255,.2);transform:rotate(45deg)}
+.mk-b{overflow:visible}
+.mk.me .mk-b::after{background:#FFD98A;border:0}
+
+/* scenes: dawn & day tones (time-driven) */
+.scene .s-dawn,.scene .s-day{position:absolute;inset:0}
+.scene .s-dawn{opacity:0;transition:opacity 1.2s var(--ez);background:linear-gradient(180deg,#1A2350 0%,#3B4C9A 24%,#8C8ACB 38%,#E9A9B8 46%,#FFD0A0 52%,#FFF0C8 56.5%,#7E7AA8 60%,#2A2A58 68%,#101030 100%)}
+.scene .s-day{opacity:0;transition:opacity 1.2s var(--ez);background:linear-gradient(180deg,#4F86E2 0%,#86B2F4 28%,#C4DAFA 45%,#EAF1FF 53%,#FFF6E6 57.5%,#AFC2DC 60%,#566A8C 70%,#28324F 100%)}
+.scene[data-tone=dawn] .s-dawn,.scene[data-tone=day] .s-day{opacity:1}
+.scene[data-tone=dawn] .stars{opacity:.35}.scene[data-tone=day] .stars{opacity:0}
+.scene[data-tone=dawn] .sun{opacity:.85;transform:translateY(-2%)}
+.scene[data-tone=day] .sun{opacity:.6;transform:translateY(-30%) scale(1.2);filter:saturate(.4) brightness(1.3)}
+.scene[data-tone=dawn] .rk1{stop-color:#6A5A98}.scene[data-tone=dawn] .rk2{stop-color:#302A62}.scene[data-tone=dawn] .rim{stroke:rgba(255,214,170,.9)}
+.scene[data-tone=day] .rk1{stop-color:#93A4D4}.scene[data-tone=day] .rk2{stop-color:#5A6A9C}.scene[data-tone=day] .gr1{stop-color:#4E7A6A}.scene[data-tone=day] .rim{stroke:rgba(255,255,255,.9)}
+.scene[data-tone=day] .ffs{opacity:0}.scene .ffs{transition:opacity 1s}
+.scene[data-tone=day] .mist{opacity:.9}
+.scene[data-tone=day] .veil{background:linear-gradient(180deg,rgba(14,22,60,.42) 0%,rgba(14,22,60,.08) 26%,rgba(14,22,60,.1) 50%,rgba(8,10,32,.6) 76%,rgba(8,10,32,.85))}
+.sb[data-tone=dawn] .sky{background:linear-gradient(180deg,#3B4C9A,#E9A9B8 55%,#FFF0C8 78%,#2A2A58)}
+.sb[data-tone=day] .sky{background:linear-gradient(180deg,#4F86E2,#C4DAFA 60%,#FFF6E6 78%,#566A8C)}

@@ -146,7 +146,7 @@ float tw=0.5+0.5*sin(uTime*(2.5+aC.a*3.0)+aC.a*50.0);vC=vec4(aC.rgb,tw);gl_Posit
   let gl, cv, labels, W = 0, H = 0, DPR = 1, running = false, raf = 0, t0 = 0, last = 0;
   const P = {}; let meshes = {}, quad, bbq, ground, ptsBuf, ptsN = 0, extIdx;
   const cam = { yaw: 0.5, pitch: 0.3, dist: 140, tgt: [0, 34, 0] }, goal = { yaw: 0.5, pitch: 0.3, dist: 140, tgt: [0, 34, 0] };
-  let VP, IVP, camPos = [0, 0, 0], idle = 0, theme = 'night', TH = null, auto = true, curT = 0, auraBuf, auraN = 0;
+  let VP, IVP, camPos = [0, 0, 0], idle = 0, theme = 'night', TH = null, auto = true, curT = 0, auraBuf, auraN = 0, ffBuf, ffN = 0, blend = null;
   const whale = { p: [0, 58, 0], r: [0, 0, 0], k: 1, M: null };
   const objs = [], flames = [], glows = [], shadows = [], spinners = [];
   const listeners = {};
@@ -174,6 +174,7 @@ float tw=0.5+0.5*sin(uTime*(2.5+aC.a*3.0)+aC.a*50.0);vC=vec4(aC.rgb,tw);gl_Posit
   // ---------- districts / content ----------
   const PAST = { pink: '#FF8FC8', mint: '#5EE0B5', sky: '#74C0FC', lemon: '#FFD43B', lav: '#B197FC', peach: '#FFA94D', rose: '#FF6B9A', blue: '#5C7CFA' };
   const DISTRICTS = [
+    { id: 'nature', name: '大自然', sub: '夕暮れの草原と浮島。ホタルの中で、ゆっくり話す', col: '#9BE07A', kind: 'nature', go: { t: 'room', id: 'yofukashi' } },
     { id: 'yofukashi', name: '夜ふかし広場', sub: '眠れない夜の、ゆるい雑談', col: PAST.lav, kind: 'dome', go: { t: 'room', id: 'yofukashi' } },
     { id: 'stadium', name: 'スタジアム', sub: 'スポーツをみんなで観戦', col: PAST.mint, kind: 'stadium', go: { t: 'watch', tab: 'sports' } },
     { id: 'theater', name: 'シアター', sub: '動画をいっしょに見る', col: PAST.sky, kind: 'theater', go: { t: 'watch', tab: 'together' } },
@@ -255,12 +256,31 @@ float tw=0.5+0.5*sin(uTime*(2.5+aC.a*3.0)+aC.a*50.0);vC=vec4(aC.rgb,tw);gl_Posit
       if (d.kind === 'tower') { g({ m: cyl, p: [0, 2.4, 0], s: [3.6, 3.2, 3.6], col: '#FFFFFF' }); g({ m: cyl, p: [0, 5.6, 0], s: [2.8, 3.2, 2.8], col: c }); g({ m: cyl, p: [0, 8.6, 0], s: [2.1, 2.8, 2.1], col: '#FFFFFF' }); g({ m: cone, p: [0, 10, 0], s: [2.7, 3.4, 2.7], col: c, spec: 0.8 }); }
       if (d.kind === 'track') { g({ m: torT, p: [0, 1.1, 0], s: [5.6, 1.5, 5.6], col: c, spec: 0.6 }); g({ m: cyl, p: [0, 0.9, 0], s: [4.6, 0.3, 4.6], col: '#5EE0B5' }); g({ m: cyl, p: [0, 3.5, 0], s: [0.3, 5, 0.3], col: '#FFFFFF' }); g({ m: cone, p: [0, 6, 0], s: [1.3, 1.6, 1.3], r: [0, 0, 0], col: '#FFD43B', em: 0.3 }); }
       if (d.kind === 'lounge') { g({ m: cyl, p: [0, 3, 0], s: [4, 4.4, 4], col: '#FFFFFF' }); g({ m: sph, p: [0, 5.2, 0], s: [4.1, 2.8, 4.1], col: c, spec: 1, shin: 70 }); g({ m: torT, p: [0, 3.2, 0], s: [4.15, 2, 4.15], col: '#FFF3BF', em: 0.6 }); }
+      if (d.kind === 'nature') {
+        // 草の島（夕日に照らされた草原）＋ まわりに浮かぶ遺跡の小島
+        g({ m: cyl, p: [0, 0.95, 0], s: [8.2, 0.5, 8.2], col: '#8FD47E', spec: 0.15, rim: 0.6 });
+        [[-3.2, 2.6], [2.8, -3.4], [3.6, 2.4], [-2.4, -3.2], [0.4, 4.4]].forEach(([x, z], k) => g({ m: sph, p: [x, 1.5, z], s: [1.4 + k % 2 * 0.5, 0.9, 1.4], col: k % 2 ? '#6FC27A' : '#A6DE86', spec: 0.1 }));
+        [[-15, 6, -6, 2.6], [14, 9, -9, 2], [11, 3, 12, 1.6], [-12, 11, 10, 1.3]].forEach(([x, y, z, k], j) => {
+          g({ m: isl, p: [x, y, z], s: [k * 1.9, k * 2.2, k * 1.9], col: '#9A8CC8', spec: 0.15, rim: 0.7 });
+          g({ m: cyl, p: [x, y + 0.45 * k, z], s: [k * 1.7, 0.18 * k, k * 1.7], col: '#8ED07E', spec: 0.1 });
+          [[-0.5, 0], [0.45, 0.25], [0.1, -0.5]].slice(0, j % 2 ? 2 : 3).forEach(([px, pz], q) => g({ m: cyl, p: [x + px * k, y + (0.9 + q * 0.25) * k, z + pz * k], s: [0.16 * k, (0.9 + (q % 2) * 0.5) * k, 0.16 * k], col: '#E6DDF5', spec: 0.3 }));
+          if (j === 0) g({ m: bx, p: [x - 0.05 * k, y + 1.75 * k, z - 0.12 * k], s: [1.2 * k, 0.14 * k, 0.24 * k], col: '#E6DDF5', spec: 0.3 });
+        });
+        g({ m: cyl, p: [0, 2.2, 0], s: [0.22, 2.4, 0.22], col: '#C9B48A' });
+        g({ m: sph, p: [0, 3.9, 0], s: [0.7, 0.7, 0.7], col: '#FFE7AE', em: 0.9 });
+        d.mist = 1;
+      }
       if (d.kind === 'stage') { g({ m: cyl, p: [0, 1.3, 0], s: [5, 1, 5], col: c }); for (let k = 0; k < 3; k++) g({ m: dia, p: [(k - 1) * 3.2, 6 + (k % 2) * 1.5, 0], s: [0.9, 1.3, 0.9], col: ['#FFE066', '#FFFFFF', '#FF8FC8'][k], em: 0.45, spin: 1.2 + k * .3 }); }
       d.grp = grp;
+      if (d.mist) { glows.push({ grp: d, rel: [0, 2, 0], s: 46, col: hex('#FFC79A'), a: 0.4 }); glows.push({ grp: d, rel: [6, 1, 4], s: 30, col: hex('#E8E2FF'), a: 0.22 }); glows.push({ grp: d, rel: [-7, 2, -3], s: 34, col: hex('#E8E2FF'), a: 0.2 }); glows.push({ grp: d, rel: [0, 4, 0], s: 12, col: hex('#FFE7AE'), a: 0.7 }); }
       glows.push({ grp: d, rel: [0, 3, 0], s: 26, col: hex(c), a: 0.35 });
       shadows.push({ grp: d, rel: [0, 0, 0], s: 22, a: 0.13, ground: 1 });
     });
 
+    // --- fireflies over 大自然 (drawn with the orbiting-point shader, centred on the district) ---
+    { const fp = [], fc = ['#E8FF9A', '#FFF3A0', '#C8FF8A', '#FFFBD8'];
+      for (let i = 0; i < 70; i++) { const a = rnd() * Math.PI * 2, R = 3 + Math.sqrt(rnd()) * 16, c = hex(fc[i % fc.length]); fp.push(Math.cos(a) * R, 1 + rnd() * 8, Math.sin(a) * R, c[0] * 0.9, c[1] * 0.9, c[2] * 0.7, rnd()); }
+      ffN = fp.length / 7; ffBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, ffBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(fp), gl.STATIC_DRAW); }
     // --- clouds ---
     for (let i = 0; i < 18; i++) { const a = rnd() * Math.PI * 2, R = 230 + rnd() * 140, y = 22 + rnd() * 70, cx = Math.sin(a) * R, cz = Math.cos(a) * R, sc = 0.8 + rnd() * 1.4;
       for (let k = 0; k < 6; k++) { const r = (2.4 + rnd() * 3.4) * sc; add(sph, { p: [cx + (k - 2.5) * 3.1 * sc, y + rnd() * 2.2 * sc, cz + (rnd() - 0.5) * 4 * sc], s: [r, r * 0.82, r], col: '#FFFFFF', spec: 0.05, rim: 0.5, em: 0.06, cloud: 1 }); } }
@@ -286,9 +306,14 @@ float tw=0.5+0.5*sin(uTime*(2.5+aC.a*3.0)+aC.a*50.0);vC=vec4(aC.rgb,tw);gl_Posit
   const THEMES = {
     day: { top: '#4C8DFF', hor: '#E9E3FF', gc: '#F3EFFF', line: '#C9BDFF', glow: '#FFF1D6', sun: [0.45, 0.75, 0.35], sunC: [1, 0.97, 0.93], sky: [0.9, 0.93, 1.0], gnd: [0.98, 0.92, 0.96], sunG: [1, 0.95, 0.8], stars: 0, em: 0.03, fogN: 230, fogF: 640 },
     dusk: { top: '#5B54C8', hor: '#FFB8A8', gc: '#FCEEF2', line: '#F1C2D6', glow: '#FFE0C2', sun: [-0.6, 0.18, -0.5], sunC: [1, 0.78, 0.66], sky: [0.75, 0.72, 0.98], gnd: [1, 0.86, 0.84], sunG: [1, 0.62, 0.45], stars: 0.25, em: 0.04, fogN: 120, fogF: 400 },
+    golden: { top: '#1E1A5C', hor: '#FF9C78', gc: '#2E2650', line: '#7A5E9E', glow: '#FFB07A', sun: [-0.75, 0.16, -0.4], sunC: [1, 0.72, 0.5], sky: [0.5, 0.46, 0.82], gnd: [0.5, 0.36, 0.48], sunG: [1, 0.58, 0.38], stars: 0.55, em: 0.09, fogN: 110, fogF: 430 },
     night: { top: '#050A1E', hor: '#2B1D63', gc: '#121032', line: '#5560C8', glow: '#3E2A6E', sun: [0.35, 0.62, -0.45], sunC: [0.78, 0.82, 1.0], sky: [0.36, 0.38, 0.74], gnd: [0.15, 0.11, 0.32], sunG: [0.85, 0.82, 1.0], stars: 1, em: 0.1, fogN: 150, fogF: 560 },
   };
-  function setTheme(m) { theme = m; const t = THEMES[m]; TH = Object.assign({}, t, { topC: hex(t.top), horC: hex(t.hor), gcC: hex(t.gc), lineC: hex(t.line), glowC: hex(t.glow) }); if (labels) labels.dataset.theme = m; }
+  const mixV = (a, b, k) => typeof a === 'number' ? a + (b - a) * k : Array.isArray(a) ? a.map((x, i) => x + (b[i] - x) * k) : b;
+  function setTheme(m, fade) {
+    const t = THEMES[m] || THEMES.night, T = Object.assign({}, t, { topC: hex(t.top), horC: hex(t.hor), gcC: hex(t.gc), lineC: hex(t.line), glowC: hex(t.glow) });
+    if (fade && TH && m !== theme) blend = { from: TH, to: T, t0: performance.now(), dur: 1600 }; else { blend = null; TH = T; }
+    theme = m; if (labels) labels.dataset.theme = m; }
 
   // ---------- labels ----------
   const LB = [];
@@ -338,6 +363,7 @@ float tw=0.5+0.5*sin(uTime*(2.5+aC.a*3.0)+aC.a*50.0);vC=vec4(aC.rgb,tw);gl_Posit
     const t = (now - t0) / 1000, dt = Math.min(0.05, (now - last) / 1000 || 0.016); last = now;
     if (cv.width !== Math.round(cv.getBoundingClientRect().width * DPR)) resize();
     idle += dt; if (auto) goal.yaw += dt * 0.05;
+    if (blend) { let q = Math.min(1, (now - blend.t0) / blend.dur); q = q * q * (3 - 2 * q); const o = {}; for (const key in blend.to) o[key] = mixV(blend.from[key], blend.to[key], q); TH = o; if (q >= 1) { TH = blend.to; blend = null; } }
     const k = 1 - Math.exp(-dt * 3.2);
     cam.yaw += (goal.yaw - cam.yaw) * k; cam.pitch += (goal.pitch - cam.pitch) * k; cam.dist += (goal.dist - cam.dist) * k; cam.tgt = V3.lerp(cam.tgt, goal.tgt, k);
     const cp = Math.cos(cam.pitch);
@@ -426,6 +452,8 @@ float tw=0.5+0.5*sin(uTime*(2.5+aC.a*3.0)+aC.a*50.0);vC=vec4(aC.rgb,tw);gl_Posit
     gl.enableVertexAttribArray(p.a.aP); gl.vertexAttribPointer(p.a.aP, 3, gl.FLOAT, false, 28, 0); gl.enableVertexAttribArray(p.a.aC); gl.vertexAttribPointer(p.a.aC, 4, gl.FLOAT, false, 28, 12);
     gl.uniformMatrix4fv(p.u.uVP, false, VP); gl.uniform3fv(p.u.uOff, whale.p); gl.uniform1f(p.u.uTime, t); gl.uniform1f(p.u.uPx, H * DPR * 1.1);
     gl.drawArrays(gl.POINTS, 0, auraN); gl.disableVertexAttribArray(p.a.aC);
+    { const nd = DISTRICTS.find(x => x.kind === 'nature'); if (nd && ffN) { gl.bindBuffer(gl.ARRAY_BUFFER, ffBuf); gl.enableVertexAttribArray(p.a.aP); gl.vertexAttribPointer(p.a.aP, 3, gl.FLOAT, false, 28, 0); gl.enableVertexAttribArray(p.a.aC); gl.vertexAttribPointer(p.a.aC, 4, gl.FLOAT, false, 28, 12);
+      gl.uniform3fv(p.u.uOff, nd.cur || nd.pos); gl.uniform1f(p.u.uTime, t * 0.35); gl.uniform1f(p.u.uPx, H * DPR * 0.55); gl.drawArrays(gl.POINTS, 0, ffN); gl.disableVertexAttribArray(p.a.aC); } }
     gl.depthMask(true);
     updateLabels();
   }

@@ -51,6 +51,7 @@
     mic: '<rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>',
     micoff: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M4 4l16 16"/>',
     headphones: '<path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="5" height="7" rx="2" fill="currentColor"/><rect x="16" y="14" width="5" height="7" rx="2" fill="currentColor"/>',
+    leaf: '<path d="M5 19c0-8 5-14 15-15-1 10-7 15-15 15z"/><path d="M5 19c3-4 6-7 10-10"/>', mail: '<rect x="3" y="5.5" width="18" height="13" rx="3"/><path d="M4 7.5l8 6 8-6"/>', user: '<circle cx="12" cy="8" r="4"/><path d="M4 20.5a8 8 0 0 1 16 0"/>',
     spark: '<path d="M12 3v5M12 16v5M3 12h5M16 12h5M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   };
   const ic = n => `<svg class="ic" viewBox="0 0 24 24">${IC[n] || ''}</svg>`;
@@ -92,8 +93,9 @@
   // ---------- state ----------
   const KEY = 'tomoshibi.v2';
   const genId = () => 'TMS-' + Array.from({ length: 2 }, () => String(Math.floor(1000 + Math.random() * 9000))).join('-');
-  const defaults = () => ({ onboarded: false, name: '', id: genId(), color: 'tomoshibi', lang: 'ja', status: '', statusAt: 0, points: 0, streak: 0, lastDay: '', lit: 0, joined: ['yofukashi', 'world'], msgs: {}, theme: 'night', notif: [], created: Date.now(), tr: true, seen: {}, stamps: [] });
+  const defaults = () => ({ tv: 2, onboarded: false, name: '', id: genId(), color: 'tomoshibi', lang: 'ja', status: '', statusAt: 0, points: 0, streak: 0, lastDay: '', lit: 0, joined: ['yofukashi', 'world'], msgs: {}, theme: 'auto', notif: [], created: Date.now(), tr: true, seen: {}, stamps: [] });
   let S; try { S = Object.assign(defaults(), JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { S = defaults(); }
+  if (S.tv !== 2) { if (S.theme === 'night') S.theme = 'auto'; S.tv = 2; }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 
   // ---------- time (JST) ----------
@@ -101,13 +103,56 @@
   const pad = n => String(n).padStart(2, '0');
   const jstStr = (sec = true) => { const d = jst(); return `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}` + (sec ? ':' + pad(d.getUTCSeconds()) : ''); };
   const dayKey = d => `${d.getUTCFullYear()}-${d.getUTCMonth() + 1}-${d.getUTCDate()}`;
-  function phase() { if (S.theme === 'day') return 'day'; if (S.theme !== 'auto') return 'night'; const h = jst().getUTCHours(); return h >= 19 || h < 5 ? 'night' : (h < 7 || h >= 17) ? 'dusk' : 'day'; }
-  function applyTheme() {
-    const p = phase();
-    if (window.World && World.ok) World.setTheme(p);
-    if (map && map.setConfigProperty) { try { map.setConfigProperty('basemap', 'lightPreset', preset()); } catch (e) {} }
+  // ---- 本物の太陽：場所と時刻から太陽の高さを計算し、時間帯（tone）を決める ----
+  const RAD = Math.PI / 180;
+  function sunElev(ms, lat, lng) {
+    const t = ms / 864e5 + 2440587.5 - 2451545.0;
+    const L = (280.46 + 0.9856474 * t) % 360, g = ((357.528 + 0.9856003 * t) % 360) * RAD;
+    const lam = (L + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) * RAD, eps = (23.439 - 4e-7 * t) * RAD;
+    const dec = Math.asin(Math.sin(eps) * Math.sin(lam)), ra = Math.atan2(Math.cos(eps) * Math.sin(lam), Math.cos(lam));
+    const ha = ((280.46061837 + 360.98564736629 * t) % 360 + lng) * RAD - ra;
+    return Math.asin(Math.sin(lat * RAD) * Math.sin(dec) + Math.cos(lat * RAD) * Math.cos(dec) * Math.cos(ha)) / RAD;
   }
-  const preset = () => { const p = phase(); if (p === 'night') return 'night'; if (p === 'dusk') return jst().getUTCHours() < 12 ? 'dawn' : 'dusk'; return 'day'; };
+  const here = () => S.loc || [139.7671, 35.6812];
+  const elevNow = (ms = Date.now()) => { const [lng, lat] = here(); return sunElev(ms, lat, lng); };
+  // 前後の日の出・日の入りを探す（10分刻み＋二分法、10分ごとにキャッシュ）
+  let sunC = null;
+  function sunTimes() {
+    const now = Date.now(); if (sunC && now - sunC.at < 6e5) return sunC;
+    const H0 = -0.833, f = ms => elevNow(ms) - H0;
+    const cross = (a, b) => { for (let i = 0; i < 12; i++) { const m = (a + b) / 2; if ((f(a) < 0) === (f(m) < 0)) a = m; else b = m; } return (a + b) / 2; };
+    const out = { at: now };
+    for (const dir of [1, -1]) {
+      const pre = dir > 0 ? 'next' : 'last';
+      let p = now, fp = f(p);
+      for (let k = 1; k <= 216; k++) {
+        const q = now + dir * k * 6e5, fq = f(q);
+        if ((fp < 0) !== (fq < 0)) {
+          const lo = Math.min(p, q), hi = Math.max(p, q), x = cross(lo, hi), up = f(hi) > f(lo);
+          const key = pre + (up ? 'Rise' : 'Set'); if (!out[key]) out[key] = x;
+          if (out[pre + 'Rise'] && out[pre + 'Set']) break;
+        }
+        p = q; fp = fq;
+      }
+    }
+    return (sunC = out);
+  }
+  function tone() {
+    if (S.theme === 'night') return 'night'; if (S.theme === 'day') return 'day';
+    const e = elevNow(), rising = elevNow(Date.now() + 12e5) > e;
+    return e >= 8 ? 'day' : e >= 0 ? (rising ? 'dawn' : 'dusk') : e >= -8 ? 'blue' : 'night';
+  }
+  const phase = () => { const t = tone(); return t === 'day' ? 'day' : t === 'night' ? 'night' : 'dusk'; };
+  const preset = () => { const t = tone(); if (t === 'blue') return elevNow(Date.now() + 12e5) > elevNow() ? 'dawn' : 'dusk'; return t; };
+  let worldNature = false;
+  function applyTheme() {
+    const t = tone();
+    $$('.scene').forEach(sc => { sc.dataset.tone = t; });
+    $$('.sb').forEach(x => { x.dataset.tone = t; });
+    document.documentElement.dataset.tone = t;
+    if (window.World && World.ok && !worldNature) World.setTheme(phase(), true);
+    if (map && map.setConfigProperty) { try { map.setConfigProperty('basemap', 'lightPreset', preset()); } catch (e) {} styleMap(); }
+  }
 
   // streak
   (function () { const today = dayKey(jst()), y = dayKey(new Date(jst().getTime() - 864e5)); if (S.lastDay !== today) { S.streak = S.lastDay === y ? S.streak + 1 : 1; S.lastDay = today; save(); } })();
@@ -154,7 +199,7 @@
     if (!sc) {
       sc = document.createElement('div'); sc.className = 'scene'; sc.setAttribute('aria-hidden', 'true');
       let ff = ''; for (let i = 0; i < 12; i++) ff += `<i style="left:${(4 + Math.random() * 92).toFixed(1)}%;top:${(62 + Math.random() * 34).toFixed(1)}%;--t:${(5 + Math.random() * 6).toFixed(1)}s;--b:${(1.6 + Math.random() * 2.4).toFixed(1)}s;--d:${(-Math.random() * 8).toFixed(1)}s;--x:${(Math.random() * 60 - 30).toFixed(0)}px;--y:${(-20 - Math.random() * 50).toFixed(0)}px"></i>`;
-      sc.innerHTML = `<i class="sky s-dusk"></i><i class="sky s-blue"></i><i class="sky s-night"></i><i class="stars"></i><i class="sun"></i><div class="art">${SCENE_SVG}</div><i class="mist m1"></i><i class="mist m2"></i><div class="ffs">${ff}</div><i class="veil"></i>`;
+      sc.innerHTML = `<i class="sky s-dusk"></i><i class="sky s-blue"></i><i class="sky s-night"></i><i class="sky s-dawn"></i><i class="sky s-day"></i><i class="stars"></i><i class="sun"></i><div class="art">${SCENE_SVG}</div><i class="mist m1"></i><i class="mist m2"></i><div class="ffs">${ff}</div><i class="veil"></i>`;
       host.classList.add('has-scene'); host.prepend(sc);
     }
     sc.dataset.tone = tone; return sc;
@@ -173,12 +218,11 @@
     { h: 'ひとつの灯で、<br>どこへでも。', p: '年齢も、性別も、住む場所も関係なく。<br>あなたの灯が、そのままIDになります。', hero: 'id' },
   ];
   let si = 0;
-  const TONES = ['dusk', 'blue', 'night'];
   function onbRender() {
     const s = SLIDES[si], hero = $('#onbHero'); $('#onbProg').style.width = ((si + 1) / 3 * 66) + '%';
-    scene($('#onb'), TONES[si]);
+    scene($('#onb'), tone());
     const sb = $('#onbStory');
-    if (!sb.children.length) SLIDES.forEach((x, i) => { const b = document.createElement('button'); b.className = 'sb'; b.dataset.tone = TONES[i]; b.setAttribute('aria-label', (i + 1) + '枚目'); b.innerHTML = `<i class="sky"></i><svg viewBox="0 0 96 54"><path d="M50 22q10-4 22-1t18 3l-3 4-6 8-7 9-3 6-3-6-6-8-7-6-6-5z" fill="#140F34"/><path d="M58 21v-9h3v9zm9 0v-13h3v13zm6 1v-7h3v7z" fill="#140F34"/><path d="M0 54V44q20-4 48-3t48 3v10z" fill="#0A0A22"/></svg><b>${i + 1}</b>`; b.onclick = () => { if (si === i) return; V(8); si = i; onbRender(); }; sb.appendChild(b); });
+    if (!sb.children.length) SLIDES.forEach((x, i) => { const b = document.createElement('button'); b.className = 'sb'; b.dataset.tone = tone(); b.setAttribute('aria-label', (i + 1) + '枚目'); b.innerHTML = `<i class="sky"></i><svg viewBox="0 0 96 54"><path d="M50 22q10-4 22-1t18 3l-3 4-6 8-7 9-3 6-3-6-6-8-7-6-6-5z" fill="#140F34"/><path d="M58 21v-9h3v9zm9 0v-13h3v13zm6 1v-7h3v7z" fill="#140F34"/><path d="M0 54V44q20-4 48-3t48 3v10z" fill="#0A0A22"/></svg><b>${i + 1}</b>`; b.onclick = () => { if (si === i) return; V(8); si = i; onbRender(); }; sb.appendChild(b); });
     [...sb.children].forEach((b, i) => b.classList.toggle('on', i === si));
     const txt = $('#onbTxt'); txt.classList.add('swap');
     setTimeout(() => { txt.querySelector('h2').innerHTML = s.h; txt.querySelector('p').innerHTML = s.p; txt.classList.remove('swap'); }, 180);
@@ -203,7 +247,7 @@
   // ---------- create avatar ----------
   let crColor = S.color || 'tomoshibi', crLang = S.lang || 'ja', crLive = null;
   function goCreate() {
-    show('create'); scene($('#create'), 'blue');
+    show('create'); scene($('#create'), tone());
     const sw = $('#crSw'); sw.innerHTML = '';
     Object.entries(PAL).forEach(([k, p]) => { const b = document.createElement('button'); b.className = 'sw' + (k === crColor ? ' on' : ''); b.style.setProperty('--c', `radial-gradient(circle at 35% 30%, rgb(${p.core.map(x => x * 255 | 0)}), rgb(${p.mid.map(x => x * 255 | 0)}) 55%, rgb(${p.edge.map(x => x * 255 | 0)}))`); b.innerHTML = `<i></i>${p.name}`; b.onclick = () => { crColor = k; V(10); goCreateUpd(); }; sw.appendChild(b); });
     const lg = $('#crLang'); lg.innerHTML = ''; D.LANGS.forEach(l => { const c = document.createElement('button'); c.className = 'chip' + (l.id === crLang ? ' on' : ''); c.textContent = l.name; c.onclick = () => { crLang = l.id; V(8); [...lg.children].forEach(x => x.classList.toggle('on', x === c)); }; lg.appendChild(c); });
@@ -221,7 +265,7 @@
   // ---------- status (required) ----------
   let stRequired = false;
   function openStatus(required) {
-    stRequired = !!required; $('#statusScr').classList.add('on'); scene($('#statusScr'), 'night');
+    stRequired = !!required; $('#statusScr').classList.add('on'); scene($('#statusScr'), tone());
     $('#stClose').style.visibility = stRequired ? 'hidden' : 'visible';
     const f = $('#stFlame'); f.innerHTML = ''; liveAv(f, S.color, 136, { expr: 'hatena', floor: 0 });
     const ch = $('#stChips'); ch.innerHTML = ''; D.SUGGEST.forEach(s => { const c = document.createElement('button'); c.className = 'chip'; c.textContent = s; c.onclick = () => { $('#stIn').value = s; upd(); V(8); }; ch.appendChild(c); });
@@ -241,7 +285,7 @@
   };
 
   // ---------- home / map ----------
-  let map = null, me = [139.7671, 35.6812], meMarker = null, nearMarkers = [], homeReady = false;
+  let map = null, me = S.loc ? S.loc.slice() : [139.7671, 35.6812], meMarker = null, diskLbl = null, nearMarkers = [], homeReady = false;
   // 位置のぼかし：本当の位置を中心とした直径約400mの円の中のランダムな点に置く（端末の中だけで計算、日ごとに変わる）
   function blur(lng, lat) {
     const today = dayKey(jst());
@@ -250,28 +294,88 @@
   }
   async function locate() {
     if (!navigator.geolocation) return;
-    await new Promise(r => navigator.geolocation.getCurrentPosition(p => { me = blur(p.coords.longitude, p.coords.latitude); r(); }, () => r(), { timeout: 6000, maximumAge: 300000 }));
+    await new Promise(r => navigator.geolocation.getCurrentPosition(p => { me = blur(p.coords.longitude, p.coords.latitude); S.loc = me.map(v => +v.toFixed(3)); sunC = null; save(); placeName(); r(); }, () => r(), { timeout: 6000, maximumAge: 300000 }));
   }
   async function enterHome() {
     show('home'); applyTheme();
     if (homeReady) return; homeReady = true;
     renderMeBits();
-    await Promise.race([locate(), sleep(2500)]);
+    await Promise.race([locate(), sleep(2500)]); tickClock(true); applyTheme();
     initMap(); startWatchers();
   }
+  // 町の名前（ぼかした位置で一度だけ調べる。失敗したら出さない）
+  async function placeName() {
+    if (S.place && S.place.k === S.loc.join()) return;
+    try {
+      const r = await fetch(`https://api.mapbox.com/search/geocode/v6/reverse?longitude=${S.loc[0]}&latitude=${S.loc[1]}&types=place,locality&language=ja&access_token=${MAPBOX_TOKEN}`);
+      const j = await r.json(); const f = j.features && j.features[0];
+      if (f) { S.place = { k: S.loc.join(), n: f.properties.name }; save(); tickClock(true); }
+    } catch (e) {}
+  }
+  const is3d = () => S.map3d !== false;
+  const VIEW = () => ({ center: me, zoom: 15.1, pitch: is3d() ? 60 : 0, bearing: is3d() ? -18 : 0 });
   function initMap() {
     const el = $('#map');
     if (!window.mapboxgl) { el.classList.add('nomap'); el.dataset.msg = '地図を読み込めませんでした。通信を確認して開き直してください。'; return; }
     try {
       mapboxgl.accessToken = MAPBOX_TOKEN;
-      map = new mapboxgl.Map({ container: 'map', style: 'mapbox://styles/mapbox/standard', center: me, zoom: 15.3, pitch: 58, bearing: -18, language: 'ja', projection: 'globe',
-        config: { basemap: { lightPreset: preset(), showPointOfInterestLabels: true, showTransitLabels: true } }, attributionControl: false, logoPosition: 'top-left' });
+      map = new mapboxgl.Map(Object.assign({ container: 'map', style: 'mapbox://styles/mapbox/standard', language: 'ja', projection: 'globe',
+        config: { basemap: Object.assign({ lightPreset: preset(), showPointOfInterestLabels: false, showTransitLabels: false, showPedestrianRoads: false, show3dObjects: false }, mapColors()) }, attributionControl: false, logoPosition: 'top-left' }, VIEW()));
       map.addControl(new mapboxgl.AttributionControl({ compact: true }), 'top-left');
-      map.on('style.load', () => { try { map.setConfigProperty('basemap', 'lightPreset', preset()); } catch (e) {} });
+      map.on('style.load', () => { try { map.setConfigProperty('basemap', 'lightPreset', preset()); } catch (e) {} addMapLayers(); styleMap(); });
       map.on('load', () => { placeMarkers(); });
       map.on('error', e => { if (e && e.error && /401|403|token/i.test(String(e.error.message || e.error.status))) showErr('地図のトークンを確認してください'); });
     } catch (e) { el.classList.add('nomap'); el.dataset.msg = 'この端末では地図を表示できませんでした。'; }
   }
+  // 夜は紺の大地に金の道・青い川。昼は淡い色。地形（山・谷）は本物のデータに従う
+  function mapColors() {
+    return tone() === 'day'
+      ? { colorLand: '#EEF0F7', colorWater: '#A9D0F2', colorGreenspace: '#D9EDD9', colorRoads: '#FFFFFF', colorTrunks: '#FFF0D2', colorMotorways: '#FFE2B0' }
+      : { colorLand: '#1A2148', colorWater: '#163A78', colorGreenspace: '#1B2A50', colorRoads: '#3B3766', colorTrunks: '#5C4C72', colorMotorways: '#6E5670' };
+  }
+  const ROAD = ['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'street', 'street_limited'];
+  const Z = (a, b, c) => ['interpolate', ['exponential', 1.5], ['zoom'], 10, a, 14, b, 18, c];
+  function addMapLayers() {
+    if (!map || map.getSource('tm-streets')) return;
+    try {
+      map.addSource('tm-dem', { type: 'raster-dem', url: 'mapbox://mapbox.mapbox-terrain-dem-v1', tileSize: 512, maxzoom: 14 });
+      map.addSource('tm-streets', { type: 'vector', url: 'mapbox://mapbox.mapbox-streets-v8' });
+      map.addLayer({ id: 'tm-hill', type: 'hillshade', source: 'tm-dem', slot: 'bottom', paint: { 'hillshade-exaggeration': 0.65, 'hillshade-shadow-color': '#04061A', 'hillshade-highlight-color': '#6A70B8', 'hillshade-accent-color': '#141A44', 'hillshade-illumination-direction': 315 } });
+      const road = ['match', ['get', 'class'], ROAD, true, false];
+      const L = (id, layer, filter, paint, layout) => map.addLayer({ id, type: 'line', source: 'tm-streets', 'source-layer': layer, slot: 'middle', filter, layout: Object.assign({ 'line-cap': 'round', 'line-join': 'round' }, layout || {}), paint: Object.assign({ 'line-emissive-strength': 1 }, paint) });
+      L('tm-water-glow', 'water', ['all'], { 'line-color': '#4FA8FF', 'line-width': Z(1.5, 4, 10), 'line-blur': Z(1.5, 4, 10), 'line-opacity': 0.7 });
+      L('tm-river-glow', 'waterway', ['match', ['get', 'class'], ['river', 'canal', 'stream'], true, false], { 'line-color': '#5AB4FF', 'line-width': Z(2, 6, 16), 'line-blur': Z(2, 5, 12), 'line-opacity': 0.75 });
+      L('tm-road-glow', 'road', road, { 'line-color': '#FFAE4A', 'line-width': Z(2, 7, 22), 'line-blur': Z(2, 6, 18), 'line-opacity': 0.42 });
+      L('tm-road-core', 'road', road, { 'line-color': '#FFD58A', 'line-width': Z(0.4, 1.2, 3), 'line-opacity': 0.85 });
+      L('tm-road-dots', 'road', ['match', ['get', 'class'], ['motorway', 'trunk', 'primary', 'secondary'], true, false], { 'line-color': '#FFF4D8', 'line-width': Z(0.8, 2.2, 4.5), 'line-dasharray': [0.05, 3.2], 'line-opacity': 0.95 });
+      // 自分のまわり約400m（直径）の光の円
+      map.addSource('tm-me', { type: 'geojson', data: meDisk() });
+      map.addLayer({ id: 'tm-me-fill', type: 'fill', source: 'tm-me', slot: 'middle', paint: { 'fill-color': '#FFD27A', 'fill-opacity': 0.13, 'fill-emissive-strength': 1 } });
+      map.addLayer({ id: 'tm-me-glow', type: 'line', source: 'tm-me', slot: 'middle', paint: { 'line-color': '#FFD27A', 'line-width': 7, 'line-blur': 7, 'line-opacity': 0.55, 'line-emissive-strength': 1 } });
+      map.addLayer({ id: 'tm-me-line', type: 'line', source: 'tm-me', slot: 'middle', paint: { 'line-color': '#FFE7AE', 'line-width': 1.4, 'line-opacity': 0.9, 'line-emissive-strength': 1 } });
+      setTerrain();
+    } catch (e) { console.warn(e); }
+  }
+  function meDisk() {
+    const R = 200, ring = []; for (let i = 0; i <= 72; i++) { const a = i / 72 * Math.PI * 2; ring.push([me[0] + Math.cos(a) * R / (111320 * Math.cos(me[1] * RAD)), me[1] + Math.sin(a) * R / 110540]); }
+    return { type: 'Feature', geometry: { type: 'Polygon', coordinates: [ring] } };
+  }
+  function setTerrain() { if (!map || !map.setTerrain) return; try { map.setTerrain(is3d() ? { source: 'tm-dem', exaggeration: 1.6 } : null); } catch (e) {} }
+  function styleMap() {
+    if (!map || !map.getLayer || !map.getLayer('tm-road-glow')) return;
+    const t = tone(), k = t === 'day' ? 0 : t === 'night' ? 1 : 0.6;
+    try {
+      Object.entries(mapColors()).forEach(([a, v]) => map.setConfigProperty('basemap', a, v));
+      [['tm-road-glow', 0.42], ['tm-road-core', 0.85], ['tm-road-dots', 0.95], ['tm-water-glow', 0.7], ['tm-river-glow', 0.75]].forEach(([id, o]) => map.setPaintProperty(id, 'line-opacity', o * k));
+      map.setPaintProperty('tm-hill', 'hillshade-highlight-color', t === 'day' ? '#FFFFFF' : '#6A70B8');
+      map.setPaintProperty('tm-hill', 'hillshade-shadow-color', t === 'day' ? '#8A93BE' : '#04061A');
+      map.setFog(t === 'day' ? { range: [0.8, 9], color: '#F3F1FF', 'high-color': '#9EC2FF', 'space-color': '#CFE2FF', 'horizon-blend': 0.12, 'star-intensity': 0 }
+        : t === 'night' ? { range: [0.8, 9], color: '#1A1E4A', 'high-color': '#0E1438', 'space-color': '#050818', 'horizon-blend': 0.14, 'star-intensity': 0.7 }
+        : { range: [0.8, 9], color: '#5A4C8E', 'high-color': '#2A3A8A', 'space-color': '#0E1236', 'horizon-blend': 0.2, 'star-intensity': 0.35 });
+    } catch (e) {}
+  }
+  $('#dimBtn').onclick = () => { S.map3d = !is3d(); save(); V(10); $('#dimBtn').textContent = is3d() ? '2D' : '3D'; setTerrain(); map && map.easeTo(Object.assign(VIEW(), { duration: 900 })); };
+  $('#dimBtn').textContent = is3d() ? '2D' : '3D';
   function marker(status, color, mine) {
     const e = document.createElement('div'); e.className = 'mk' + (mine ? ' me' : '');
     e.innerHTML = `<div class="mk-b">${esc(status)}</div>`;
@@ -292,6 +396,10 @@
     const el = marker(S.status, S.color, true); let taps = [];
     el.onclick = ev => { ev.stopPropagation(); const now = Date.now(); taps = taps.filter(t => now - t < 900); taps.push(now); if (taps.length >= 3) { taps = []; V([60, 80, 60]); openSheet('sSos'); } else { V(10); el.classList.remove('ping'); void el.offsetWidth; el.classList.add('ping'); } };
     meMarker = new mapboxgl.Marker({ element: el, anchor: 'bottom' }).setLngLat(me).addTo(map);
+    if (diskLbl) diskLbl.remove();
+    const dl = document.createElement('div'); dl.className = 'disk-l'; dl.textContent = '約400m';
+    diskLbl = new mapboxgl.Marker({ element: dl, anchor: 'top' }).setLngLat([me[0], me[1] - 150 / 110540]).addTo(map);
+    if (map.getSource && map.getSource('tm-me')) map.getSource('tm-me').setData(meDisk());
     $('#nearTxt').textContent = `近くに ${D.NEARBY.length} の灯`;
     renderStamps();
   }
@@ -311,23 +419,41 @@
     renderMeBits();
   }
   function renderMeBits() {
-    const mb = $('#meBtn'); if (mb && (!mb.dataset.c || mb.dataset.c !== S.color)) { mb.innerHTML = ''; mb.appendChild(F(S.color, 58, true, { bust: true })); mb.dataset.c = S.color; }
     const lo = $('#lightOrb'); if (lo && lo.dataset.c !== S.color && homeReady) { lo.innerHTML = ''; lo.appendChild(F(S.color, 60)); lo.dataset.c = S.color; }
     if ($('#me').classList.contains('on')) renderMe();
   }
-  $('#meBtn').onclick = () => { renderMe(); openPage('me'); };
+  $('#goMe').onclick = () => { renderMe(); openPage('me'); };
+  $('#goLetter').onclick = () => openSheet('sLetter');
   $('#bellBtn').onclick = () => { renderNotif(); $('#bellBadge').classList.remove('on'); openSheet('sNotif'); };
   $('#watchBtn').onclick = () => { openWatch('sports'); };
-  $('#locBtn').onclick = () => { V(10); map && map.flyTo({ center: me, zoom: 15.3, pitch: 58, bearing: -18, duration: 1400 }); };
+  $('#locBtn').onclick = () => { V(10); map && map.flyTo(Object.assign(VIEW(), { duration: 1400 })); };
   $('#goLight').onclick = () => openStatus(false);
   $('#goRooms').onclick = () => { renderRooms(); openPage('rooms'); };
   $('#goWorld').onclick = () => enterWorld();
   $('#worldFromRooms').onclick = () => { closePage(); enterWorld(); };
 
   // clock
-  const WD = '日月火水木金土';
-  function tickClock() { const n = new Date(); $('#clkH').textContent = pad(n.getHours()); $('#clkM').textContent = pad(n.getMinutes()); $('#clkS').textContent = pad(n.getSeconds()); $('#clkD').textContent = `${n.getMonth() + 1}月${n.getDate()}日（${WD[n.getDay()]}）`; $('#wSub').textContent = `${pad(n.getHours())}:${pad(n.getMinutes())}`; }
-  tickClock();
+  // 丸い時計：まんなかに時刻、まわりの輪は「日の入り→日の出」（昼は「日の出→日の入り」）の進み具合
+  const hm = ms => { const d = new Date(ms); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+  const tzName = (() => { try { const p = new Intl.DateTimeFormat('ja-JP', { timeZoneName: 'long' }).formatToParts(new Date()).find(x => x.type === 'timeZoneName'); return p ? p.value.replace('標準時', '時間').replace('夏時間', '時間') : ''; } catch (e) { return ''; } })();
+  let lastMin = -1;
+  function tickClock(force) {
+    const n = new Date(), m = n.getHours() * 60 + n.getMinutes();
+    $('#wSub').textContent = hm(n);
+    if (m === lastMin && !force) return; lastMin = m;
+    $('#clkH').textContent = pad(n.getHours()); $('#clkM').textContent = pad(n.getMinutes());
+    $('#clkPlace').textContent = [S.place && S.place.n, tzName].filter(Boolean).join('・');
+    const st = sunTimes(), night = st.lastSet && (!st.lastRise || st.lastSet > st.lastRise);
+    const a0 = night ? st.lastSet : st.lastRise, a1 = night ? st.nextRise : st.nextSet;
+    const f = a0 && a1 ? Math.min(1, Math.max(0, (n - a0) / (a1 - a0))) : 0.5;
+    $('#dialArc').style.strokeDasharray = `${(f * 100).toFixed(2)} 100`;
+    const ang = (f * 360 - 90) * RAD; $('#dialDot').setAttribute('cx', (100 + 88 * Math.cos(ang)).toFixed(1)); $('#dialDot').setAttribute('cy', (100 + 88 * Math.sin(ang)).toFixed(1));
+    $('#dial').classList.toggle('day', !night);
+    $('#dialR').innerHTML = `<span>${night ? '夜明け' : '日の入り'}${ic(night ? 'sun' : 'moon')}</span><b>${a1 ? hm(a1) : '--:--'}</b>`;
+    const ev = D.EVENTS.map(e => ({ e, ms: nextAt(e) })).sort((x, y) => x.ms - y.ms)[0];
+    $('#dialL').innerHTML = ev ? `<span>${ev.e.name.slice(0, 6)}${ic('spark')}</span><b>${hm(Date.now() + ev.ms)}</b>` : '';
+  }
+  setTimeout(() => tickClock(true), 0);
   setInterval(() => { if (!document.hidden) tickClock(); const d = jst(); if (d.getUTCSeconds() === 0) { applyTheme(); eventCheck(d); } updateCountdowns(); }, 1000);
 
   // simulated "見てるよ" from others
@@ -344,8 +470,8 @@
 
   // ---------- world ----------
   let worldInit = false, inWorld = false;
-  const DCOUNT = () => { const o = id => (D.ROOMS.find(r => r.id === id) || {}).online || 0; return { yofukashi: o('yofukashi'), stadium: o('baseball') + o('soccer') + o('basket') + o('fight'), theater: o('theater'), world: o('world'), study: o('study'), run: o('run'), night: o('nightshift'), oshi: o('oshi') }; };
-  const DICON = { dome: 'moon', stadium: 'ball', theater: 'tv', globe: 'globe', tower: 'book', track: 'run', lounge: 'cup', stage: 'star' };
+  const DCOUNT = () => { const o = id => (D.ROOMS.find(r => r.id === id) || {}).online || 0; return { nature: 2140, yofukashi: o('yofukashi'), stadium: o('baseball') + o('soccer') + o('basket') + o('fight'), theater: o('theater'), world: o('world'), study: o('study'), run: o('run'), night: o('nightshift'), oshi: o('oshi') }; };
+  const DICON = { nature: 'leaf', dome: 'moon', stadium: 'ball', theater: 'tv', globe: 'globe', tower: 'book', track: 'run', lounge: 'cup', stage: 'star' };
   function initWorld() {
     if (worldInit) return World.ok; worldInit = true;
     if (!World.init($('#wcv'), $('#wlb'))) { showErr('この端末では3D表示ができませんでした'); return false; }
@@ -354,13 +480,14 @@
     World.DISTRICTS.forEach(d => { const b = document.createElement('button'); b.className = 'wd'; b.style.setProperty('--c', d.col); b.style.setProperty('--c2', shade(d.col)); b.style.setProperty('--c3', d.col + '66');
       b.innerHTML = `<i class="gorb">${ic(DICON[d.kind])}</i><b>${d.name}</b><small>${(DCOUNT()[d.id] || 0).toLocaleString()} 人</small>`; b.onclick = () => { V(10); [...st.children].forEach(x => x.classList.toggle('on', x === b)); World.flyTo(d.id); }; st.appendChild(pop(b, st.children.length + 2)); });
     World.on('district', d => {
+      worldNature = d.kind === 'nature'; World.setTheme(worldNature ? 'golden' : phase(), true);
       $('#wpIc').style.setProperty('--c', d.col); $('#wpIc').style.setProperty('--c2', shade(d.col)); $('#wpIc').innerHTML = ic(DICON[d.kind]);
       $('#wpName').textContent = d.name; $('#wpSub').textContent = d.sub;
       const row = $('#wpRow'); row.innerHTML = ''; ['tomoshibi', 'aobi', 'sakura', 'tsuki', 'wakaba'].forEach(c => row.appendChild(F(c, 36))); row.insertAdjacentHTML('beforeend', `<small>${(DCOUNT()[d.id] || 0).toLocaleString()} 人がいま灯してる</small>`);
       $('#wpGo').onclick = () => { V(15); const g = d.go; if (g.t === 'room') openRoom(g.id); else openWatch(g.tab); };
       $('#wPanel').classList.add('on'); $('#wStrip').classList.add('off'); $('#wHint').style.opacity = 0;
     });
-    World.on('overview', () => { $$('#wStrip .wd.on').forEach(x => x.classList.remove('on')); $('#wPanel').classList.remove('on'); $('#wStrip').classList.remove('off'); });
+    World.on('overview', () => { if (worldNature) { worldNature = false; World.setTheme(phase(), true); } $$('#wStrip .wd.on').forEach(x => x.classList.remove('on')); $('#wPanel').classList.remove('on'); $('#wStrip').classList.remove('off'); });
     World.on('hub', () => toast('ともしびの灯台 ― みんなの灯が集まる場所', 'tomoshibi'));
     World.on('whale', () => { V([20, 40, 20]); toast('地球クジラ ― 世界中の灯をのせて泳いでいる', 'tsuki'); });
     return true;
@@ -380,7 +507,7 @@
   async function exitWorld() {
     if (!inWorld) return; V(15); const w = $('#warp'); w.className = 'in'; await sleep(800);
     World.stop(); show('home'); inWorld = false;
-    if (map) { map.jumpTo({ center: me, zoom: 2.4, pitch: 0, bearing: 0 }); map.flyTo({ center: me, zoom: 15.3, pitch: 58, bearing: -18, duration: 2800, essential: true }); }
+    if (map) { map.jumpTo({ center: me, zoom: 2.4, pitch: 0, bearing: 0 }); map.flyTo(Object.assign(VIEW(), { duration: 2800, essential: true })); }
     w.className = 'out';
   }
   function streaks() { const w = $('#warp'); w.innerHTML = ''; for (let i = 0; i < 36; i++) { const s = document.createElement('i'); s.className = 'streak'; s.style.transform = `rotate(${i * 10}deg) translateY(${60 + Math.random() * 80}px)`; s.style.height = (80 + Math.random() * 160) + 'px'; w.appendChild(s); } }
@@ -617,5 +744,5 @@
     else enterHome();
   }, 2500);
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
-  window.__T = { S, startCall, pickStamp, sendStamp: k => sendStamp(k), dropStamp: k => dropStamp(k), openRoom, openWatch, enterWorld, exitWorld, runEvent, renderMe, openPage, openSheet, show, onbRender, goCreate, openStatus, setSlide: i => { si = i; onbRender(); } };
+  window.__T = { S, enterHome, applyTheme, tone, tickClock, startCall, pickStamp, sendStamp: k => sendStamp(k), dropStamp: k => dropStamp(k), openRoom, openWatch, enterWorld, exitWorld, runEvent, renderMe, openPage, openSheet, show, onbRender, goCreate, openStatus, setSlide: i => { si = i; onbRender(); } };
 })();

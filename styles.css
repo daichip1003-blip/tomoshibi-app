@@ -194,7 +194,7 @@ svg.ic{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;str
 
 /* map markers & stamps */
 .mk{display:flex;flex-direction:column;align-items:center;cursor:pointer;animation:mkIn .8s var(--sp) backwards}
-@keyframes mkIn{from{transform:scale(0) translateY(20px);opacity:0}}
+@keyframes mkIn{from{scale:0;translate:0 20px;opacity:0}}
 .mk-b{position:relative;max-width:156px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:8px 14px;border-radius:999px;background:rgba(14,18,48,.82);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.14);color:var(--silver);font-size:12px;font-weight:900;box-shadow:0 3px 0 rgba(0,0,0,.4),0 10px 20px rgba(0,0,0,.3);margin-bottom:4px}
 .mk.me .mk-b{background:linear-gradient(180deg,#FFEDC2,#FFD27A);color:var(--goldInk);border:0;font-size:13px;max-width:184px;box-shadow:inset 0 2px 0 rgba(255,255,255,.5),0 3px 0 var(--goldD),0 10px 24px rgba(255,190,90,.35)}
 .mk .flame{filter:drop-shadow(0 8px 12px rgba(255,150,50,.35))}
@@ -477,7 +477,7 @@ h1,h2,h3,.cr-title,.st-title,.onb-txt h2{letter-spacing:.04em;font-feature-setti
 .mk-s{width:24px;height:6px}
 .mk.me .ring{width:46px;height:16px;margin-left:-23px}
 .mk::before{content:"";position:absolute;left:50%;bottom:4px;width:44px;height:44px;margin-left:-22px;border-radius:50%;background:radial-gradient(closest-side,rgba(255,180,90,.35),rgba(255,180,90,0));pointer-events:none}
-.mk{position:relative}
+/* 地図の灯は Mapbox が position:absolute と transform で置く。ここで上書きしない（上書きすると灯が地図とずれる） */
 
 /* id card shine is a compositor-only rotation; keep it but soften */
 .idcard::before{opacity:.8}

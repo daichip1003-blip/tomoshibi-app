@@ -732,3 +732,9 @@ html[data-tone=day] .disk-l{background:var(--milk);color:var(--plumInk);border-c
 #world[data-theme=day] .w-panel .btn.ghost{color:var(--plum);background:rgba(46,33,80,.06) padding-box,linear-gradient(180deg,rgba(46,33,80,.18),rgba(46,33,80,.06)) border-box}
 #world[data-theme=day] .w-title,#world[data-theme=day] .w-hint{background:var(--milk) padding-box,var(--milkE) border-box;border:1px solid transparent;box-shadow:var(--soft);color:var(--plumInk)}
 #world[data-theme=day] .w-title small{color:#A8741A}
+
+/* 5周目【A】ワールドを軽く：動く名札（.wl-d）は毎フレーム動くのでぼかしをやめ、背景を濃くする。
+   動かないカード・パネル・ピルのぼかしは残し、ワールドの中だけ弱める（重さはぼかしの半径に比例） */
+#wlb .wl-d{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(14,18,48,.84)}
+#world[data-theme=day] #wlb .wl-d,[data-theme=day] #wlb .wl-d{background:rgba(255,255,255,.9)}
+#world .wd,#world .w-panel,#world .pill,#world .w-title,#world .w-hint{backdrop-filter:blur(8px) saturate(1.5);-webkit-backdrop-filter:blur(8px) saturate(1.5)}

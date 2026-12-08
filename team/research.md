@@ -217,3 +217,80 @@
 ### 2周目メモ
 - 振動（Vibration API）は Android Chrome では使えるが iPhone の Safari では使えない。オーナーは Android なので確認可能。マナーモードでは鳴らないことがある。
 - 「ねむりの灯」モード・友達の人数上限・ふたり灯・反応の表情返しは、未決定事項（通知の性格・友達の位置）に触れるので backlog に「案」として載せる。
+
+## 3周目（2026-12-08 リサーチ：①Mapbox Standard 公式の立体・光の機能 ②水面 ③空と地上の色合わせ ④夜景を宝石のように）
+※今の `app.js` はすでに lightPreset・fog・hillshade・terrain 1.6倍・`tm-mass`（flood light／AO／丸屋根）・水と川の光る線を使っている。ここでは「まだ使っていないもの」と「今の使い方の落とし穴」を中心に書いた。docs.mapbox.com はこの環境から直接開けないため、公式ページは検索結果の抜粋で確認（細かい値はオーナーのスマホで確認が必要）。
+
+### ① Mapbox GL JS v3（Standard）公式の機能
+
+39. **Mapbox Standard の設定項目の確認：`colorWater`／`colorGreenspace` は GL JS v3.11.1 から**
+    - 良い点：Standard は `setConfigProperty('basemap', …)` で色・3D表示・テーマ（`theme`: default / faded / monochrome / custom）を切り替えられる。`show3dObjects` の他に `show3dBuildings / show3dTrees / show3dLandmarks / show3dFacades` で個別に出し入れでき、ランドマークのアイコン（`showLandmarkIcons`、東京は対応都市）もある。
+    - ともしびでの取り入れ方：**要注意**。公式リファレンスでは `colorWater` は GL JS v3.11.1 以上。今の地図は v3.9.0 なので、`mapColors()` の `colorWater`・`colorGreenspace` が効いていない可能性が高い（夜の川が紺に見えないなら原因はこれ）。→ 指示役は「GL JS を v3.11 以上に上げる」か「水の色は自前の `tm-water` fill レイヤーで塗る」のどちらかを選ぶ。上げる場合は CSS と JS の版を揃え、SW のキャッシュ名も更新。`theme: 'faded'` は昼の淡い地図の土台に使える（昼は今の色指定を減らせる）。
+    - 出典：https://docs.mapbox.com/map-styles/standard/api/ ／ https://docs.mapbox.com/map-styles/reference/standard/ ／ https://docs.mapbox.com/api/maps/changelog/
+
+40. **lights API（directional＋ambient、影を落とす `cast-shadows`）と `measure-light`**
+    - 良い点：光は「ambient（どこにも同じだけ当たる、影なし）」と「directional（太陽、平行光、影を落とせるのはこれだけ）」の2つ。directional の `direction` は［方位, 天頂からの角度］、`shadow-intensity` は0↔1の切り替えを想定。さらに式 `['measure-light','brightness']` で「今の明るさ（0〜1）」を読めるので、自分のレイヤーの色や光り方を光の明るさに合わせて自動で変えられる。
+    - ともしびでの取り入れ方：今は `styleMap()` で tone ごとに `setPaintProperty` を何本も呼んでいる。灯・道の光・水の光の `line-opacity` や `*-emissive-strength` を `['interpolate',['linear'],['measure-light','brightness'],0,1, 0.4,0]` のような式にすると、lightPreset を変えるだけで夜は光り・昼は消える（コードが減り、切り替えもなめらか）。directional を自作する場合は本物の太陽の方位（`sunTimes` と同じ計算）を `direction` に入れると「本物の太陽で影が伸びる」が地図でも実現できるが、Standard の lightPreset の光を上書きするので、まず `measure-light` だけ採用し、自作の光は試作で比較する。影はスマホで重いので 3D のときだけ。
+    - 出典：https://docs.mapbox.com/style-spec/reference/light/ ／ https://docs.mapbox.com/map-styles/standard/guides/ ／ https://docs.mapbox.com/android/maps/examples/android-view/display-3d-buildings-with-3d-lights/
+
+41. **雨と雪（`setRain` / `setSnow`、GL JS v3.9.0 から、実験的）**
+    - 良い点：画面に雨粒・雪の粒、ふちを暗くするビネット、雨粒のゆがみまで出せる。既定値が `measure-light` と zoom の式になっていて、暗いときは色が濃紺寄りに、zoom 11→13 で自然に現れる。設定は density / intensity / color / opacity / vignette / direction / droplet-size（雪は flake-size）。
+    - ともしびでの取り入れ方：今の v3.9.0 のままで使える。Pokémon GO（研究15番）のように「本物の天気」を地図に。天気は Open-Meteo などキー不要のAPIで1時間に1回だけ取得し、雨のときだけ `setRain({density:0.35, intensity:0.6, color:'#8FA6D8', vignette:0.5, 'vignette-color':'#0A1228'})` のように、ともしびの紺に寄せた控えめな雨にする。雨の夜は「いま何してる？」のおすすめに「雨音を聞いてる」を出す、と演出をつなげる。重いので、`World.fps` と同じ考えで遅い端末は切る。
+    - 出典：https://docs.mapbox.com/style-spec/reference/rain/ ／ https://docs.mapbox.com/mapbox-gl-js/example/rain/ ／ https://docs.mapbox.com/mapbox-gl-js/example/snow/ ／ https://docs.mapbox.com/playground/rain-and-snow/
+
+42. **clip レイヤー（v3.5.0 から）と model レイヤー（glTF の3Dモデル）**
+    - 良い点：clip レイヤーは多角形の範囲の中の「ラベル（symbol）」と「3Dモデル（木などのインスタンス）」を消せる。`clip-layer-scope: ['basemap']` で Standard 側だけ消して、自分のモデルは残せる。model レイヤーは `.glb` を地図上に置け、`model-emissive-strength`（0〜5、1で陰影なしの発光、1より上は周りも照らす）で夜に光らせられる。
+    - ともしびでの取り入れ方：①自分のまわりの「約400m」の円の中だけ、地図の文字（店名など）を clip で消して、灯と光の円を主役にする（地図がすっきりし、ぼかした位置が「どの建物か」読まれにくくなる＝プライバシーにも効く）。②将来、イベントの場所に小さな「灯籠」の glb を1個だけ置き、`model-emissive-strength: 1.5` で周りをほんのり照らす。アバターは今の画像のままでよい（model は重いので数を出さない）。
+    - 出典：https://docs.mapbox.com/mapbox-gl-js/example/clip-layer/ ／ https://docs.mapbox.com/mapbox-gl-js/example/clip-layer-building/ ／ https://docs.mapbox.com/style-spec/guides/using-3d-models/ ／ https://docs.mapbox.com/mapbox-gl-js/example/add-3d-models-using-geojson-source/
+
+43. **sky レイヤーの大気（`sky-atmosphere-sun`）は非推奨、fog の地平線＋ terrain で代用**
+    - 良い点：昔の sky レイヤーは太陽の位置を［方位, 天頂角］で指定でき大気散乱で空を描くが、v2.9 以降は fog が推奨、globe では使えず将来なくなる予定。terrain は `raster-dem` に `exaggeration` を掛けるだけ。
+    - ともしびでの取り入れ方：空は sky レイヤーを足さず、今の `setFog` の `high-color`／`horizon-blend` を「本物の太陽の高さ」で連続的に補間する（今は night / day / その他の3段階）。tone の切り替わり時に段差が出ないよう、`sunElev` から fog の色を毎分少しずつ計算する。terrain 1.6倍は zoom が高いと山が誇張されすぎるので、2D/3D 切り替え時の `easeTo` の pitch とセットで見直す。
+    - 出典：https://docs.mapbox.com/style-spec/reference/layers/ ／ https://docs.mapbox.com/mapbox-gl-js/example/add-terrain/ ／ https://docs.mapbox.com/mapbox-gl-js/example/add-fog/
+
+### ② 水面・川・湖を美しく
+
+44. **Stamen の「暗い地図」の材料：水は暗くしても「青のまま」、夜モードと黒モードは別物**
+    - 良い点：明るい地図を反転すると水が汚い茶色になる。暗い地図は「公園は緑のまま・水は青のまま、明るさだけ落とす」。また「夜に見る低コントラストの地図」と「昼に使う高コントラストの黒い地図」は目的が違い、1つで両方はうまくいかない。
+    - ともしびでの取り入れ方：夜の水は紺の大地（#1A2148）より「暗いけれど彩度の高い青（例 #0E2E6A）」にして、陸より一段沈ませる（今の #163A78 は陸より明るく浮いて見える可能性）。光る線（`tm-water-glow`）は岸だけに細く、水面の中はほぼ無地にする＝「黒い水面に岸の灯が映る」夜の川らしさ。ともしびは夜に使うアプリなので、低コントラストの「夜モード」側に寄せ、道の金も明るすぎないよう上限を決める。
+    - 出典：https://stamen.com/stamens-dark-map-materials/ ／ https://stamen.com/more-ways-to-make-your-maps-go-dark-mode/
+
+45. **ゲームの軽い水面：平らな板＋流れる法線＋フレネル（斜めほど空を映す）＋岸の泡**
+    - 良い点：頂点を動かさず、平らな板の上で波の高さ関数の傾きを法線にして光らせる。色は深さのグラデーション、斜めに見るほど空の色を映す（フレネル）、岸だけ泡。鏡のような反射（もう一度描く）は重いので、空の色を1つ読むだけで十分きれい。スマホでは深度バッファを使う泡は重いことがあるので任意に。
+    - ともしびでの取り入れ方：ワールド（`world.js`）の大自然に「小さな池・浮島から落ちる水」を足すときの作り方。①板1枚、②法線は小さなノイズ画像を2方向にずらして読む、③色 = mix(深い紺, `fogC` の空の色, フレネル)、④月（夜）・太陽（夕方）の方向にだけ細い光の道（スペキュラ）、⑤岸の泡は深度を使わず「島からの距離」を頂点に焼いておく。ホタルの光がぼんやり映ると夜らしい。描画数は1増えるだけ。
+    - 出典：https://gamedev.net/shaderlab/37-stylized-water-surface/ ／ https://unity.com/blog/engine-platform/nature-shaders-with-shader-graph-in-2022-lts ／ https://forum.godotengine.org/t/making-a-water-shader-in-godot-mobile/107378
+
+### ③ 空と地上の色を合わせる
+
+46. **Apple 天気：太陽の位置・雲・雨で背景が何千通りに変わる（地面の見た目と空がいつも一致）**
+    - 良い点：背景のアニメーションが「太陽の位置」と「降水」を正確に映し、晴れ・曇り・雨・雪・霧・雷を昼夜それぞれに描き分ける（数千通り）。雨が降っていないときは雨のレーダーを下に回すなど、画面の並びも天気で変わる。古い端末（A12より前）では細かいアニメを止める。
+    - ともしびでの取り入れ方：`scene(host, tone)` の空・霧・ホタルと、地図の fog、ワールドの THEMES を「同じ1つの入力（太陽の高さ＋天気）」から作る。例えば雨なら、説明画面の空も少し灰色に、ホタルは減らし、地図には `setRain`、ワールドは霧を濃く。ホームの時計の文字盤の色も同じ空の色から取る。遅い端末（`World.fps` が低い）は空のアニメだけ止めて静止画にする。
+    - 出典：https://techcrunch.com/?p=2162347 ／ https://9to5mac.com/2021/09/24/ios-15-weather-app-hands-on/ ／ https://www.macrumors.com/guide/ios-15-weather-app/
+
+47. **地球の昼夜の境目（ターミネーター）を本物の太陽の位置で描くアプリ（Flightglobe など）**
+    - 良い点：太陽の真下の点（subsolar point）を天文の式で求め、地球の昼と夜をシェーダーでなめらかに混ぜる。境目のすぐ内側が「いま夕焼けの場所」になる。宇宙に光る太陽も置く。
+    - ともしびでの取り入れ方：地図を一番引いたとき（globe 表示）に、昼の側は淡く・夜の側は紺にして「いま夜の地域＝灯がともっている地域」をひと目で見せる。計算は `sunElev` と同じ式で、世界を粗い格子（例 経度5°×緯度5°）にした GeoJSON の fill に太陽の高さで透明度を付けるだけ（毎分更新）。夕焼け帯（太陽の高さ -6°〜0°）はピーチ色にする。「地球のどこかで、誰かが同じ夜を過ごしている」というアプリの芯がそのまま絵になる。
+    - 出典：https://apps.apple.com/app/id6767959306 ／ https://dqydj.com/day-night-world-map/ ／ https://www.amcharts.com/demos/day-and-night-world-map/
+
+### ④ 夜景の都市を宝石のように
+
+48. **NASA Black Marble：街灯ひとつまで拾う「夜の地球」は、雲のない合成画像**
+    - 良い点：VIIRS の夜の光は高速道路の街灯ひとつ分まで拾える。都市は「明るい芯＋ぼんやり広がる光」、道路は光の糸になって都市同士をつなぐ。雲がない合成なので、光だけがくっきり宝石のように見える。
+    - ともしびでの取り入れ方：夜の地図の道を「太い道ほど明るく、細い道は点の連なり」にする今の方向は正しい。足りないのは「都市の芯の明るさ」：建物の密度（`tm-mass` の source と同じ building レイヤー）を heatmap にして、密集地だけ金〜白のにじみを足す（zoom 12 以下で出し、14 以上で消す）。引いたときは都市が宝石の粒、寄ると道の光の糸、さらに寄ると灯、の3段で見え方が変わる。
+    - 出典：https://www.nasa.gov/black-marble ／ https://www.earthdata.nasa.gov/learn/backgrounders/nighttime-lights ／ https://svs.gsfc.nasa.gov/gallery/earthat-night-imagery/
+
+49. **Mapbox の「ホタル（firefly）」技法と heatmap：暗い地の上で点を光らせる**
+    - 良い点：John Nelson の firefly 技法は「暗く彩度を落とした下地＋明るい点＋その点のぼかした光の輪」を重ねるだけで、データが光って見える。heatmap レイヤーは点の重み・半径・強さを zoom で変えられる。
+    - ともしびでの取り入れ方：地図の「他の人の灯」を、引いたとき（zoom 11 以下）は1人ずつのアバターではなく heatmap の光のにじみ（色は金→白銀、`heatmap-radius` は zoom で大きく）にまとめる。寄るとアバターに切り替わる。点の数が多くてもDOMのマーカーを作らないので軽く、プライバシー的にも「ぼんやり光の集まり」だけになる。下地（colorLand）は今より少し彩度を落として光を引き立てる。
+    - 出典：https://blog.mapbox.com/glow-effect-the-firefly-technique-23eff7297075 ／ https://docs.mapbox.com/mapbox-gl-js/example/heatmap-layer/ ／ https://blog.mapbox.com/building-with-building-footprints-22ac88b863bf
+
+50. **Apple Maps の夜：夕暮れに「月明かりのグロー」へ切り替わり、標高・道・ランドマークを手作業で描く**
+    - 良い点：夕暮れになると月明かりの光をまとった夜の見た目に自動で切り替わる。都市は標高の起伏、道の細部、手作りのランドマークで「その街らしさ」を出す（全部の建物を同じ重さで描かない）。
+    - ともしびでの取り入れ方：ともしびは「建物は一軒ずつ見せない」と決めているので、ランドマークも原則出さない。ただ Standard の `show3dLandmarks`（東京タワー等）だけを夜に光らせるのは「その街らしさ」として相性がよい候補 → 未決定なので backlog に案として載せ、オーナーに確認する。月明かりは、夜の `tm-mass` の屋根（上面）に白銀のごく薄い色を足し（`fill-extrusion-vertical-gradient` は既にあり）、足元の金の flood light と「上は月・下は灯」の2色にすると宝石感が出る。
+    - 出典：https://www.apple.com/newsroom/2021/09/apple-maps-introduces-new-ways-to-explore-major-cities-in-3d/ ／ https://apple.com/ca/newsroom/2022/03/apple-maps-delivers-new-beautifully-detailed-experiences-to-explore-canadian-cities
+
+### 3周目メモ
+- **最優先の確認事項**：`colorWater`・`colorGreenspace` は公式では GL JS v3.11.1 から。今の v3.9.0 では効いていない可能性がある（39番）。
+- 雨・雪（41番）は v3.9.0 で使える。天気APIは外部通信が増えるので、オーナーの方針確認（位置を外に送る範囲）が必要。
+- ランドマーク（50番）は「建物を一軒ずつ見せない」の決定に触れるので、案として backlog へ。
+- docs.mapbox.com はこの環境のネットワーク許可外で直接開けなかった（検索結果の抜粋で確認）。値の細部は公式ページで再確認すること。

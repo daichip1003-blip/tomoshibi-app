@@ -230,7 +230,9 @@ vec3 sc=scatter(d);sc=max(mix(vec3(dot(sc,vec3(0.2126,0.7152,0.0722))),sc,1.5),0
 vec3 c=mix(sc,mix(uHor,uTop,pow(smoothstep(-0.02,0.55,d.y),0.8)),uHz.x);
 if(d.y<0.0)c=fogC(d);else c=mix(c,fogC(d),exp(-d.y*uHz.y));
 float disk=mix(smoothstep(0.99965,0.9999,mu)*40.0,smoothstep(0.9997,0.99985,mu)*6.0,uHz.z);
-c+=uSunC*(disk*step(0.0,uL.y+0.02)+pow(max(mu,0.0),400.0)*1.5*(1.0-uHz.z*0.7));
+float lo=max(uHz.z,smoothstep(0.1,0.3,uL.y)),up=step(0.0,uL.y+0.02);vec3 sd=pow(uSunC,vec3(5.0));sd*=1.3/max(sd.r,0.001);
+c=mix(c,sd,smoothstep(0.99965,0.9999,mu)*(1.0-lo)*up);
+c+=uSunC*(disk*lo*lo*up+pow(max(mu,0.0),400.0)*1.5*(1.0-uHz.z*0.7)*mix(0.2,1.0,lo));
 if(uSt.x>0.0){vec3 q=d*180.0;vec3 i=floor(q);float rr=h3(i);if(rr>0.985){vec3 f=fract(q)-0.5;float st=1.0-smoothstep(0.0,0.16,length(f));c+=vec3(st*uSt.x*0.5*(0.6+0.4*sin(uSt.y*3.0+rr*90.0)))*smoothstep(0.0,0.2,d.y);}}
 gl_FragColor=vec4(tone(c),1.0);}`;
   const GROUND_VS = `attribute vec3 aP;uniform mat4 uVP;uniform vec3 uOff;varying vec3 vW;void main(){vW=aP+uOff;gl_Position=uVP*vec4(vW,1.0);}`;
@@ -249,14 +251,14 @@ c=atmo(c,vW,uCam,uFg.x,uFg.y);gl_FragColor=vec4(tone(c),1.0);}`;
   // soft noise clouds on camera-facing cards
   const CLOUD_FS = PREC + ATMO + NOISE2 + `varying vec2 vUv;uniform float uSeed,uTime,uA,uFogK,uSilver;uniform vec2 uSunUV;uniform vec3 uShade;
 float fb2(vec2 p){float v=0.0,a=0.5;for(int i=0;i<4;i++){v+=a*n2(p);p=p*2.07+vec2(5.3,1.9);a*=0.5;}return v;}
-float sh(vec2 u){vec2 q=(u-vec2(0.5,0.4))*vec2(1.0,2.0);return 1.0-length(q)*1.7;}
+float sh(vec2 u){vec2 q=(u-vec2(0.5,0.4))*vec2(1.0,2.0);return 1.0-length(q)*1.9;}
 void main(){float s=sh(vUv);if(s<-0.35){gl_FragColor=vec4(0.0);return;}
  vec2 p=vUv*vec2(2.4,1.0)+vec2(uSeed,uSeed*1.7);p.x+=uTime*0.004;
- float d=clamp((fb2(p*3.0)+s-0.55)*2.4,0.0,1.0)*smoothstep(0.02,0.2,vUv.y);
+ float d=clamp((fb2(p*3.0)+s-0.45)*2.8,0.0,1.0)*smoothstep(0.02,0.2,vUv.y)*smoothstep(0.0,0.2,vUv.x)*smoothstep(1.0,0.8,vUv.x)*smoothstep(1.0,0.85,vUv.y);
  if(d<0.003){gl_FragColor=vec4(0.0);return;}
- vec2 o=uSunUV*0.07;float d2=clamp((fb2((p+o*vec2(2.4,1.0))*3.0)+sh(vUv+o)-0.55)*2.4,0.0,1.0);
+ vec2 o=uSunUV*0.07;float d2=clamp((fb2((p+o*vec2(2.4,1.0))*3.0)+sh(vUv+o)-0.45)*2.8,0.0,1.0);
  float lit=exp(-d2*1.8);vec3 c=mix(uShade,uSunC*uAtm.x*0.9,lit)+uSunC*uAtm.x*pow(1.0-d,3.0)*0.6*uSilver;
- c=mix(c,uFog,uFogK);gl_FragColor=vec4(tone(c)*d*uA,d*uA);}`;
+ c*=mix(0.78,1.0,smoothstep(0.1,0.6,vUv.y));c=mix(c,uFog,uFogK);gl_FragColor=vec4(tone(c)*d*uA,d*uA);}`;
   // wind-blown grass: one triangle per blade, all in one draw
   const GRASS_VS = `attribute vec3 aP;attribute vec4 aC;uniform mat4 uVP;uniform vec3 uOff;uniform float uTime;varying float vTip,vR;varying vec3 vW;
 void main(){vec2 wd=vec2(0.94,0.34);float tip=aC.z;
@@ -288,15 +290,27 @@ float a=max(core,cross*vC.a)*(0.45+0.55*vC.a);gl_FragColor=vec4(vC.rgb*a,0.0);}`
   const AURA_VS = `attribute vec3 aP;attribute vec4 aC;uniform mat4 uVP;uniform vec3 uOff;uniform float uTime,uPx;varying vec4 vC;
 void main(){float a=uTime*(0.12+aC.a*0.25)+aC.a*6.28;float c=cos(a),s=sin(a);vec3 p=vec3(aP.x*c-aP.z*s,aP.y+sin(uTime*0.9+aC.a*20.0)*1.6,aP.x*s+aP.z*c)+uOff;
 float tw=0.5+0.5*sin(uTime*(2.5+aC.a*3.0)+aC.a*50.0);vC=vec4(aC.rgb,tw);gl_Position=uVP*vec4(p,1.0);gl_PointSize=clamp(uPx*(0.7+aC.a)*(1.2+tw)/gl_Position.w,1.5,36.0);}`;
+  // a far flock of birds (day/dusk: little V silhouettes) / lights (night): all 28 in one POINTS draw
+  const BIRD_VS = `attribute vec4 aB;uniform mat4 uVP;uniform vec3 uOff;uniform vec2 uHd;uniform float uT,uPx;varying float vF,vK;
+void main(){float w=aB.w;vec3 b=aB.xyz*vec3(1.0,1.8,2.4)+vec3(sin(uT*0.7+w*6.28),sin(uT*0.9+w*9.0)*0.5,cos(uT*0.6+w*5.0))*1.2;
+vec3 f=vec3(uHd.x,0.0,uHd.y),sd=vec3(-uHd.y,0.0,uHd.x);vec3 p=uOff+sd*b.x+vec3(0.0,b.y,0.0)-f*b.z;
+vF=0.5+0.5*sin(uT*7.0+w*40.0);vK=step(0.5,fract(w*7.0));gl_Position=uVP*vec4(p,1.0);gl_PointSize=clamp(uPx/gl_Position.w,2.0,14.0);}`;
+  const BIRD_FS = `precision mediump float;varying float vF,vK;uniform vec4 uBc;uniform float uMode;
+void main(){vec2 q=gl_PointCoord-0.5;
+if(uMode>0.5){float r=length(q);float a=((1.0-smoothstep(0.0,0.16,r))+exp(-r*r*20.0)*0.55)*uBc.a*(0.75+0.25*vF);
+ gl_FragColor=vec4(mix(vec3(1.0,0.824,0.478),vec3(0.91,0.94,1.0),vK)*a,0.0);return;}
+float ax=abs(q.x);float sl=mix(-0.5,0.7,vF);float d=abs(-q.y-0.06-ax*sl)/sqrt(1.0+sl*sl);
+float a=(1.0-smoothstep(0.035,0.075,d))*(1.0-smoothstep(0.38,0.46,ax));a=max(a,1.0-smoothstep(0.05,0.1,length(q+vec2(0.0,0.06))));a*=uBc.a;
+gl_FragColor=vec4(uBc.rgb*a,a);}`;
 
   // ---------- engine ----------
-  let gl, cv, labels, W = 0, H = 0, DPR = 1, running = false, raf = 0, t0 = 0, last = 0;
+  let birdBuf = null, flock = null, flockNext = 3, gl, cv, labels, W = 0, H = 0, DPR = 1, running = false, raf = 0, t0 = 0, last = 0;
   const P = {}; let meshes = {}, quad, bbq, ground, ptsBuf, ptsN = 0, extIdx;
   const cam = { yaw: 0.5, pitch: 0.3, dist: 140, tgt: [0, 34, 0] }, goal = { yaw: 0.5, pitch: 0.3, dist: 140, tgt: [0, 34, 0] };
   let VP, IVP, camPos = [0, 0, 0], idle = 0, theme = 'night', TH = null, auto = true, curT = 0, auraBuf, auraN = 0, ffBuf, ffN = 0, blend = null;
   const whale = { p: [0, 58, 0], r: [0, 0, 0], k: 1, M: null };
-  const objs = [], flames = [], glows = [], shadows = [], spinners = [], clouds = [];
-  let der = null, dprCap = 2, dtAvg = 1 / 60, dtT = 0, dprDone = false, draws = 0;
+  const objs = [], skyObjs = [], flames = [], glows = [], shadows = [], spinners = [], clouds = [];
+  let sunAz = 0.62, SUN_OFF = -0.06, der = null, dprCap = 2, dtAvg = 1 / 60, dtT = 0, dprDone = false, draws = 0;
   const listeners = {};
   const emit = (e, d) => (listeners[e] || []).forEach(f => f(d));
 
@@ -318,7 +332,7 @@ float tw=0.5+0.5*sin(uTime*(2.5+aC.a*3.0)+aC.a*50.0);vC=vec4(aC.rgb,tw);gl_Posit
 
   // scene object helpers
   // material: rough, metal, bump, mat (-1 plain, 0 plaster, 1 island, 2 metal, 3 old stone); base = height of the surface it stands on (contact darkening)
-  function add(m, o) { const x = Object.assign({ m, p: [0, 0, 0], s: [1, 1, 1], r: [0, 0, 0], col: '#ffffff', em: 0, rough: 0.65, metal: 0, bump: 0.12, mat: 0, rim: 0, a: 1, seed: 0, top: 0 }, o); x.c = Array.isArray(x.col) ? x.col : lin(x.col); objs.push(x); return x; }
+  function add(m, o, list) { const x = Object.assign({ m, p: [0, 0, 0], s: [1, 1, 1], r: [0, 0, 0], col: '#ffffff', em: 0, rough: 0.65, metal: 0, bump: 0.12, mat: 0, rim: 0, a: 1, seed: 0, top: 0 }, o); x.c = Array.isArray(x.col) ? x.col : lin(x.col); (list || objs).push(x); return x; }
   const PLASTER = '#E9E4DA';
   const METAL = o => Object.assign({ mat: 2, metal: 1, rough: 0.3, bump: 0 }, o);
 
@@ -350,7 +364,7 @@ float tw=0.5+0.5*sin(uTime*(2.5+aC.a*3.0)+aC.a*50.0);vC=vec4(aC.rgb,tw);gl_Posit
     const rimM = mesh(lathe(rimP, 64)), lineM = mesh(lathe(rimP.map(([r, y]) => [r, y * 0.4]), 64));
     const prism = mesh(facet(lathe([[0, -0.5], [0.9, -0.5], [1, -0.45], [1, 0.45], [0.9, 0.5], [0, 0.5]], 8)));
     meshes = { sph, isls, cyl, tile, cone, dia, tor, torT, bx, rimM, lineM, prism };
-    objs.length = flames.length = glows.length = shadows.length = spinners.length = 0;
+    objs.length = skyObjs.length = flames.length = glows.length = shadows.length = spinners.length = 0;
     // island rim: thin brass edge + a thin line of light in the plaza colour (replaces the fat pastel donut)
     const rim = (put, R, y, col) => { put(METAL({ m: rimM, p: [0, y, 0], s: [R * 1.005, 4, R * 1.005], col: '#8C7A55' })); put({ m: lineM, p: [0, y - 0.28, 0], s: [R * 1.012, 4, R * 1.012], col, em: 0.5, rough: 0.4, mat: -1 }); };
 
@@ -365,9 +379,10 @@ float tw=0.5+0.5*sin(uTime*(2.5+aC.a*3.0)+aC.a*50.0);vC=vec4(aC.rgb,tw);gl_Posit
     const orb = add(sph, { p: [0, 29, 0], s: [9.5, 9.5, 9.5], col: '#DDE7FF', a: 0.12, rough: 0.12, rim: 0.6, glass: 1, mat: -1, base: -1000 });
     add(dia, { p: [0, 44, 0], s: [2.2, 3, 2.2], col: '#FFE066', em: 0.25, rough: 0.3, mat: -1, spin: 0.8, base: -1000 });
     glows.push({ p: [0, 41.5, 0], s: 12, col: hex('#FFE066'), a: 0.5 });
+    const torS = mesh(torus(1, 0.022, 96, 8)); // thin brass lines (was a fat pastel tube)
     [[13, '#FF8FC8', [0.35, 0, 0.2], 0.25], [15.2, '#5EE0B5', [-0.3, 0, 0.4], -0.18], [17.4, '#74C0FC', [0.15, 0, -0.45], 0.12]].forEach(([R, c, r, sp], i) => {
-      const ring = add(tor, METAL({ p: [0, 29, 0], s: [R, R, R], r, col: mute(c, 0.35), em: 0.12, base: -1000 })); spinners.push({ o: ring, sp, axis: 1 });
-      const sat = add(sph, { p: [0, 29, 0], s: [0.9, 0.9, 0.9], col: mute(c, 0.35), em: 0.3, rough: 0.35, mat: -1, base: -1000 }); spinners.push({ o: sat, orbit: { R, tilt: r, sp: sp * 3, ph: i * 2 } });
+      const ring = add(torS, METAL({ p: [0, 29, 0], s: [R, R, R], r, col: mute(c, 0.7), em: 0.03, rough: 0.35, base: -1000 })); spinners.push({ o: ring, sp, axis: 1 });
+      const sat = add(sph, { p: [0, 29, 0], s: [0.45, 0.45, 0.45], col: mute(c, 0.7), em: 0.12, rough: 0.35, mat: -1, base: -1000 }); spinners.push({ o: sat, orbit: { R, tilt: r, sp: sp * 3, ph: i * 2 } });
     });
     shadows.push({ p: [0, 0.05, 0], s: 46, a: 0.16, h: 12 });
 
@@ -390,7 +405,7 @@ float tw=0.5+0.5*sin(uTime*(2.5+aC.a*3.0)+aC.a*50.0);vC=vec4(aC.rgb,tw);gl_Posit
     const RC = Object.values(PAST);
     [[27, 34, 3], [31.5, 40, 3.6], [36, 46, 4.2]].forEach(([R, n, y], k) => {
       for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + k * 0.07;
-        const o = add(tile, { p: [Math.sin(a) * R, y, Math.cos(a) * R], s: [1.25, 0.9 + (i * 7 % 5) * 0.12, 1.25], r: [0, -a, 0], col: mute(RC[(i + k * 3) % RC.length], 0.45), rough: 0.5, em: 0.05, base: y - 0.4 });
+        const o = add(tile, { p: [Math.sin(a) * R, y, Math.cos(a) * R], s: [1.1, 0.45 + (i * 7 % 5) * 0.07, 1.1], r: [0, -a, 0], col: i % 3 === 2 ? mute(RC[(i + k * 3) % RC.length], 0.75) : PLASTER, rough: 0.5, em: 0, base: y - 0.4 });
         o.wave = { base: y, ph: a * 3 + k };
       }
     });
@@ -440,11 +455,11 @@ float tw=0.5+0.5*sin(uTime*(2.5+aC.a*3.0)+aC.a*50.0);vC=vec4(aC.rgb,tw);gl_Posit
       for (let i = 0; i < 70; i++) { const a = rnd() * Math.PI * 2, R = 3 + Math.sqrt(rnd()) * 16, c = hex(fc[i % fc.length]); fp.push(Math.cos(a) * R, 1 + rnd() * 8, Math.sin(a) * R, c[0] * 0.9, c[1] * 0.9, c[2] * 0.7, rnd()); }
       ffN = fp.length / 7; ffBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, ffBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(fp), gl.STATIC_DRAW); }
     // --- clouds: 14 soft noise cards (far layer + a few near ones that drift over the far town) ---
-    clouds.length = 0;
-    for (let i = 0; i < 14; i++) { const near = i >= 10, a = rnd() * Math.PI * 2, R = near ? 150 + rnd() * 90 : 260 + rnd() * 160, w = near ? 60 + rnd() * 30 : 110 + rnd() * 110;
-      clouds.push({ p: [Math.sin(a) * R, near ? 30 + rnd() * 20 : 70 + rnd() * 70, Math.cos(a) * R], w, h: w * 0.45, seed: rnd() * 40 }); }
+    clouds.length = 0; // 16 cards spread evenly round the sky (any view sees 3-5 far ones)
+    for (let i = 0; i < 16; i++) { const near = i % 4 === 3, a = i / 16 * Math.PI * 2 + (rnd() - 0.5) * 0.3, R = near ? 120 + rnd() * 50 : 190 + rnd() * 150, w = near ? 45 + rnd() * 20 : 70 + rnd() * 55;
+      clouds.push({ p: [Math.sin(a) * R, near ? 80 + rnd() * 20 : 115 + rnd() * 85, Math.cos(a) * R], w, h: w * 0.42, seed: rnd() * 40 }); }
     // --- far planets (pale, hazed like a daytime moon) ---
-    [[-470, 230, -620, 70, '#FFC9E3'], [560, 170, -480, 44, '#C5F6FA'], [110, 330, 700, 60, '#E5DBFF']].forEach(([x, y, z, r, c]) => { add(sph, { p: [x, y, z], s: [r, r, r], col: mute(c, 0.6), em: 0, far: 1, fogN: -1, fogF: 950, mat: -1, rough: 0.8, base: -1000 }); add(thin, { p: [x, y, z], s: [r * 1.7, r * 1.7, r * 1.7], r: [0.35, 0, 0.25], col: '#E8E4DC', em: 0.1, a: 0.3, glass: 1, far: 1, fogN: -1, fogF: 950, mat: -1, rough: 0.5, base: -1000 }); });
+    [[-470, 230, -620, 70, '#FFC9E3'], [560, 170, -480, 44, '#C5F6FA'], [110, 330, 700, 60, '#E5DBFF']].forEach(([x, y, z, r, c]) => { add(sph, { p: [x, y, z], s: [r, r, r], col: mute(c, 0.6), em: 0, planet: 1, far: 1, fogN: -1, fogF: 950, mat: -1, rough: 0.8, base: -1000 }, skyObjs); add(thin, { p: [x, y, z], s: [r * 1.7, r * 1.7, r * 1.7], r: [0.35, 0, 0.25], col: '#E8E4DC', em: 0.1, a: 0.3, planet: 1, far: 1, fogN: -1, fogF: 950, mat: -1, rough: 0.5, base: -1000 }, skyObjs); });
 
     // --- avatars ---
     for (let i = 0; i < 30; i++) {
@@ -456,13 +471,17 @@ float tw=0.5+0.5*sin(uTime*(2.5+aC.a*3.0)+aC.a*50.0);vC=vec4(aC.rgb,tw);gl_Posit
     const pts = [], cols = ['#FFD27A', '#E8F0FF'];
     for (let i = 0; i < 70; i++) { const a = rnd() * Math.PI * 2, R = 10 + Math.sqrt(rnd()) * 190; const c = hex(cols[i % cols.length]); pts.push(Math.sin(a) * R, rnd() * 90, Math.cos(a) * R, c[0], c[1], c[2], rnd()); }
     ptsN = pts.length / 7; ptsBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, ptsBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(pts), gl.STATIC_DRAW);
+    // flock: 28 birds in a loose V (x across, z back from the leader, y up/down, phase)
+    { const bp = []; for (let i = 0; i < 28; i++) { const x = (i === 0 ? 0 : (i % 2 ? 1 : -1) * (1 + Math.floor((i - 1) / 2) * 1.15)) + (rnd() - 0.5) * 0.8;
+        bp.push(x, (rnd() - 0.5) * 6, Math.max(-9, Math.min(9, -9 + Math.abs(x) * 1.05 + (rnd() - 0.5) * 3)), rnd()); }
+      birdBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, birdBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(bp), gl.STATIC_DRAW); }
     // me
     bakeCity();
     buildGrass();
     // --- horizon band (the world's edge: rows of light that flicker like data) ---
     add(mesh(lathe([[1, -0.5], [1, 0.5]], 160)), { p: [0, 9, 0], s: [900, 16, 900], band: 1, mat: -1, base: -1000 });
     // --- huge pale rings floating in the sky ---
-    { const rg = thin; [[-300, 210, -520, 230, [1.25, 0.3, 0.1]], [380, 160, -430, 170, [1.4, -0.5, 0.2]], [120, 300, 560, 260, [1.1, 2.6, -0.2]], [-520, 140, 260, 150, [1.5, 1.2, 0.3]]].forEach(([x, y, z, r, rr]) => add(rg, { p: [x, y, z], s: [r, r * 4, r], r: rr, col: '#BFE6FF', em: 0.5, a: 0.4, glass: 1, far: 1, rim: 0.2, mat: -1, rough: 0.3, base: -1000 })); }
+    { const rg = mesh(torus(1, 0.006, 128, 6)); [[-300, 210, -520, 230, [1.25, 0.3, 0.1]], [380, 160, -430, 170, [1.4, -0.5, 0.2]], [120, 300, 560, 260, [1.1, 2.6, -0.2]], [-520, 140, 260, 150, [1.5, 1.2, 0.3]]].forEach(([x, y, z, r, rr]) => add(rg, { p: [x, y, z], s: [r, r * 4, r], r: rr, col: mute('#BFE6FF', 0.55), em: 0.15, a: 0.22, skyring: 1, far: 1, rim: 0.2, mat: -1, rough: 0.3, base: -1000 }, skyObjs)); }
     me = { p: [0, 9, 44], w: 4.4, h: 5.5, col: 'tomoshibi', face: 1, seed: 7.7, speed: 0.6, a: 1, bob: 0, label: 'あなた', me: 1, av: 1 };
     flames.push(me);
   }
@@ -508,7 +527,7 @@ float tw=0.5+0.5*sin(uTime*(2.5+aC.a*3.0)+aC.a*50.0);vC=vec4(aC.rgb,tw);gl_Posit
     };
     const free = (x, z, rr) => { const r = Math.hypot(x, z); if (r < 52 + rr) return false; for (const d of DISTRICTS) if (Math.hypot(x - d.pos[0], z - d.pos[2]) < 22 + rr) return false; return true; };
     // terraces stepping down from the hub (rainbow rims, like a stadium of plazas)
-    [[44, 0.9, 2.6, WH], [44.6, 0.86, 2.9, mute('#B197FC', 0.45)], [52, 0.92, 1.6, WH], [52.5, 0.9, 1.8, mute('#74C0FC', 0.45)], [60, 0.95, 0.8, WH]].forEach(([R, k, h, c]) => put(G_.ann(k), [0, 0, 0], [R, h, R], 0, c, c === WH ? 0.0 : 0.08));
+    [[44, 0.9, 2.6, WH], [44.6, 0.975, 2.75, mute('#B197FC', 0.78)], [52, 0.92, 1.6, WH], [52.5, 0.975, 1.75, mute('#74C0FC', 0.78)], [60, 0.95, 0.8, WH]].forEach(([R, k, h, c]) => put(G_.ann(k), [0, 0, 0], [R, h, R], 0, c, c === WH ? 0.0 : 0.02));
     // honeycomb crowds — everyone is a tile; far ones are bigger so the plain reads as endless
     for (let i = 0; i < 64; i++) {
       const a = rnd() * Math.PI * 2, R = 95 + Math.pow(rnd(), 0.8) * 560, cx = Math.sin(a) * R, cz = Math.cos(a) * R, k = 1.3 * (1 + R / 260), N = 14 + Math.floor(rnd() * 30);
@@ -552,15 +571,15 @@ float tw=0.5+0.5*sin(uTime*(2.5+aC.a*3.0)+aC.a*50.0);vC=vec4(aC.rgb,tw);gl_Posit
   }
 
   const THEMES = {
-    day: { top: '#5C9BFF', hor: '#EEF2FF', gc: '#F6F7FF', line: '#C9D6FF', glow: '#FFF1D6', flow: '#B9D4F6', bandA: '#2A1C3E', bandB: '#FF8A3D', sun: [0.5, 0.48, 0.42], sunC: [1, 0.97, 0.93], sky: [0.9, 0.93, 1.0], gnd: [0.98, 0.92, 0.96], sunG: [1, 0.95, 0.8], stars: 0, em: 0.03, fogN: 175, fogF: 1920, sunI: 1.6, skyI: 0.55, expo: 0.95, sat: 0.9, tint: 0.25, hazeK: 9 },
-    dusk: { top: '#5B54C8', hor: '#FFB8A8', gc: '#FCEEF2', line: '#F1C2D6', glow: '#FFE0C2', flow: '#E9C3D8', bandA: '#3A1E3E', bandB: '#FFB067', sun: [-0.6, 0.18, -0.5], sunC: [1, 0.78, 0.66], sky: [0.75, 0.72, 0.98], gnd: [1, 0.86, 0.84], sunG: [1, 0.62, 0.45], stars: 0.25, em: 0.04, fogN: 120, fogF: 1200, sunI: 1.3, skyI: 0.45, expo: 1.1, sat: 0.92, tint: 0.45, hazeK: 7 },
-    golden: { top: '#1E1A5C', hor: '#FF9C78', gc: '#2E2650', line: '#7A5E9E', glow: '#FFB07A', flow: '#5A4680', bandA: '#24163A', bandB: '#FFC27A', sun: [-0.75, 0.16, -0.4], sunC: [1, 0.72, 0.5], sky: [0.5, 0.46, 0.82], gnd: [0.5, 0.36, 0.48], sunG: [1, 0.58, 0.38], stars: 0.55, em: 0.09, fogN: 115, fogF: 1290, sunI: 1.4, skyI: 0.35, expo: 1.15, sat: 0.95, tint: 0.5, hazeK: 6 },
-    night: { top: '#050A1E', hor: '#2B1D63', gc: '#121032', line: '#5560C8', glow: '#3E2A6E', flow: '#26306E', bandA: '#0B0A22', bandB: '#FFD27A', sun: [0.45, 0.36, -0.55], sunC: [0.78, 0.82, 1.0], sky: [0.36, 0.38, 0.74], gnd: [0.15, 0.11, 0.32], sunG: [0.85, 0.82, 1.0], stars: 1, em: 0.1, fogN: 135, fogF: 1680, sunI: 0.18, skyI: 0.25, expo: 1.6, sat: 0.85, tint: 0.85, hazeK: 8 },
+    day: { top: '#2A66DA', hor: '#DCE5F5', gc: '#E7E9F1', line: '#C9D6FF', glow: '#F6E6CC', flow: '#B9D4F6', bandA: '#2A1C3E', bandB: '#FF8A3D', sun: [-0.5, 0.24, -0.83], sunC: [1, 0.97, 0.93], sky: [0.9, 0.93, 1.0], gnd: [0.98, 0.92, 0.96], sunG: [1, 0.95, 0.8], stars: 0, em: 0.03, fogN: 175, fogF: 1920, sunI: 1.35, skyI: 0.55, expo: 0.80, sat: 1.1, tint: 0.8, hazeK: 9, sunW: 0.7, sky0: 0 },
+    dusk: { top: '#5B54C8', hor: '#FFB8A8', gc: '#FCEEF2', line: '#F1C2D6', glow: '#FFE0C2', flow: '#E9C3D8', bandA: '#3A1E3E', bandB: '#FFB067', sun: [-0.5, 0.12, -0.86], sunC: [1, 0.78, 0.66], sky: [0.75, 0.72, 0.98], gnd: [1, 0.86, 0.84], sunG: [1, 0.62, 0.45], stars: 0.25, em: 0.04, fogN: 120, fogF: 1200, sunI: 1.3, skyI: 0.45, expo: 1.1, sat: 0.92, tint: 0.45, hazeK: 7, sunW: 0.15, sky0: 0.12 },
+    golden: { top: '#1E1A5C', hor: '#FF9C78', gc: '#2E2650', line: '#7A5E9E', glow: '#FFB07A', flow: '#5A4680', bandA: '#24163A', bandB: '#FFC27A', sun: [-0.5, 0.08, -0.86], sunC: [1, 0.72, 0.5], sky: [0.5, 0.46, 0.82], gnd: [0.5, 0.36, 0.48], sunG: [1, 0.58, 0.38], stars: 0.55, em: 0.09, fogN: 115, fogF: 1290, sunI: 1.4, skyI: 0.35, expo: 1.15, sat: 0.95, tint: 0.5, hazeK: 6, sunW: 0, sky0: 0.4 },
+    night: { top: '#050A1E', hor: '#2B1D63', gc: '#121032', line: '#5560C8', glow: '#3E2A6E', flow: '#26306E', bandA: '#0B0A22', bandB: '#FFD27A', sun: [0.45, 0.15, -0.55], sunC: [0.78, 0.82, 1.0], sky: [0.36, 0.38, 0.74], gnd: [0.15, 0.11, 0.32], sunG: [0.85, 0.82, 1.0], stars: 1, em: 0.1, fogN: 135, fogF: 1680, sunI: 0.18, skyI: 0.25, expo: 1.6, sat: 0.85, tint: 0.85, hazeK: 8, sunW: 0, sky0: 1 },
   };
   const mixV = (a, b, k) => typeof a === 'number' ? a + (b - a) * k : Array.isArray(a) ? a.map((x, i) => x + (b[i] - x) * k) : b;
   // physical-ish light for a theme: everything linear. L = sun (moon at night) direction.
   function derive(m, t) {
-    const L = V3.norm(t.sun), night = m === 'night', sc = night ? [0.6, 0.7, 1.0] : transmit(L);
+    const L = V3.norm(t.sun), night = m === 'night', tr = transmit(L), sw = t.sunW || 0, sc = night ? [0.6, 0.7, 1.0] : tr.map((v, i) => v + ([1, 0.96, 0.9][i] - v) * sw);
     const T = Object.assign({}, t, { flowC: lin(t.flow), bandA: lin(t.bandA), bandB: lin(t.bandB), topC: lin(t.top), horC: lin(t.hor), gcC: lin(t.gc), lineC: lin(t.line), glowC: lin(t.glow) });
     const skyL = t.sky.map(v => v * v);
     T.L = L; T.sc = sc; T.skyc = skyL.map(v => v * t.skyI);
@@ -568,7 +587,7 @@ float tw=0.5+0.5*sin(uTime*(2.5+aC.a*3.0)+aC.a*50.0);vC=vec4(aC.rgb,tw);gl_Posit
     T.sg = sc.map(v => v * (night ? 0.15 : 0.6)); T.atm = [t.sunI, t.skyI, t.expo, t.sat]; T.hz = [t.tint, t.hazeK, night ? 1 : 0];
     T.fd = 2.6 / (t.fogF - t.fogN); T.night = night ? 1 : 0;
     // cloud shade and blob-shadow tint come from the sky light
-    T.shade = T.skyc.map((v, i) => v * 0.55 + T.gndc[i] * 0.3);
+    T.shade = T.skyc.map((v, i) => v * 0.42 + T.gndc[i] * 0.2);
     const mx = Math.max(...T.skyc) || 1; T.shc = night ? [0.02, 0.01, 0.08] : T.skyc.map(v => Math.sqrt(v / mx) * 0.32);
     return T;
   }
@@ -631,6 +650,10 @@ float tw=0.5+0.5*sin(uTime*(2.5+aC.a*3.0)+aC.a*50.0);vC=vec4(aC.rgb,tw);gl_Posit
     if (cv.width !== Math.round(cv.getBoundingClientRect().width * DPR)) resize();
     idle += dt; if (auto) goal.yaw += dt * 0.05;
     if (blend) { let q = Math.min(1, (now - blend.t0) / blend.dur); q = q * q * (3 - 2 * q); const o = {}; for (const key in blend.to) o[key] = mixV(blend.from[key], blend.to[key], q); TH = o; if (q >= 1) { TH = blend.to; blend = null; } }
+    // 太陽（月）の方角：俯瞰で回っているときだけ、カメラの向きをゆっくり追いかける（広場に寄ったら止める＝影が回らない）
+    // SUN_OFF：カメラは毎秒0.05回るので、追いかけは約0.2遅れる。その遅れ込みで太陽が画面の右寄り（クジラやハブと重なりにくい所）に来る値
+    if (auto) sunAz += (cam.yaw + SUN_OFF - sunAz) * (1 - Math.exp(-dt * 0.25));
+    { const hl = Math.hypot(TH.L[0], TH.L[2]) || 1; TH.L = [-Math.sin(sunAz) * hl, TH.L[1], -Math.cos(sunAz) * hl]; }
     const k = 1 - Math.exp(-dt * 3.2);
     cam.yaw += (goal.yaw - cam.yaw) * k; cam.pitch += (goal.pitch - cam.pitch) * k; cam.dist += (goal.dist - cam.dist) * k; cam.tgt = V3.lerp(cam.tgt, goal.tgt, k);
     const cp = Math.cos(cam.pitch);
@@ -644,7 +667,7 @@ float tw=0.5+0.5*sin(uTime*(2.5+aC.a*3.0)+aC.a*50.0);vC=vec4(aC.rgb,tw);gl_Posit
     DISTRICTS.forEach(d => { d.cur = [d.pos[0], d.pos[1] + Math.sin(t * 0.7 + d.bob) * 0.9, d.pos[2]]; });
     for (const o of objs) {
       if (o.grp) o.p = V3.add(o.grp.cur, o.rel);
-      if (o.wave) o.p[1] = o.wave.base + Math.sin(t * 1.3 + o.wave.ph) * 0.45;
+      if (o.wave) o.p[1] = o.wave.base + Math.sin(t * 1.3 + o.wave.ph) * 0.25;
       if (o.spin) o.r = [o.r[0], t * o.spin, o.r[2]];
     }
     for (const s of spinners) {
@@ -668,6 +691,14 @@ float tw=0.5+0.5*sin(uTime*(2.5+aC.a*3.0)+aC.a*50.0);vC=vec4(aC.rgb,tw);gl_Posit
     let p = P.sky; gl.useProgram(p.p); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.enableVertexAttribArray(p.a.p); gl.vertexAttribPointer(p.a.p, 2, gl.FLOAT, false, 0, 0);
     gl.uniformMatrix4fv(p.u.uIVP, false, IVP); gl.uniform3fv(p.u.uCam, camPos); gl.uniform3fv(p.u.uTop, TH.topC); gl.uniform3fv(p.u.uHor, TH.horC); atmU(p); gl.uniform3fv(p.u.uHz, TH.hz); gl.uniform2f(p.u.uSt, TH.stars, t);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); draws++;
+    // sky objects (planets, huge rings): right after the sky, no depth, faded by TH.sky0 (gone by day, faint at dusk)
+    // (depth on only so a sphere's back faces stay hidden; the depth buffer is cleared afterwards so the ground, town and clouds all cover them)
+    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    p = P.mesh; gl.useProgram(p.p); setLight(p); gl.disableVertexAttribArray(p.a.aC); gl.vertexAttrib4f(p.a.aC, 1, 1, 1, 0);
+    let skyN = 0; gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL);
+    for (const o of skyObjs) { const kk = o.planet ? TH.sky0 : 0.5 + 0.5 * TH.sky0; if (kk < 0.03) continue; const a0 = o.a; o.a = a0 * kk; drawObj(p, o); o.a = a0; skyN++; }
+    if (skyN) gl.clear(gl.DEPTH_BUFFER_BIT);
+    gl.disable(gl.BLEND);
     // ground
     gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL);
     p = P.ground; gl.useProgram(p.p); gl.bindBuffer(gl.ARRAY_BUFFER, ground); gl.enableVertexAttribArray(p.a.aP); gl.vertexAttribPointer(p.a.aP, 3, gl.FLOAT, false, 0, 0);
@@ -702,8 +733,27 @@ float tw=0.5+0.5*sin(uTime*(2.5+aC.a*3.0)+aC.a*50.0);vC=vec4(aC.rgb,tw);gl_Posit
     { p = P.cloud; gl.useProgram(p.p); bindQuad(p); gl.uniformMatrix4fv(p.u.uVP, false, VP); gl.uniform3fv(p.u.uR, rightH); gl.uniform3fv(p.u.uU, [0, 1, 0]); atmU(p);
       const L = V3.norm(TH.L); gl.uniform2f(p.u.uSunUV, V3.dot(L, rightH), L[1]); gl.uniform3fv(p.u.uShade, TH.shade); gl.uniform1f(p.u.uTime, t); gl.uniform1f(p.u.uA, TH.night ? 0.55 : 1);
       const cs = clouds.map(c => ({ c, v: V3.sub(c.p, camPos) })).map(o => (o.d = Math.hypot(...o.v), o)).sort((a, b) => b.d - a.d);
-      for (const { c, v, d } of cs) { gl.uniform3fv(p.u.uC, [c.p[0], c.p[1] - c.h * 0.4, c.p[2]]); gl.uniform2fv(p.u.uS, [c.w, c.h]); gl.uniform1f(p.u.uSeed, c.seed);
-        gl.uniform1f(p.u.uFogK, 1 - Math.exp(-d * TH.fd)); gl.uniform1f(p.u.uSilver, Math.pow(Math.max(V3.dot(V3.mul(v, 1 / d), L), 0), 4)); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); draws++; } }
+      for (const { c, v, d } of cs) { if (d < 150) continue; { const q = M4.xf(VP, c.p); if (q[3] < 1 || Math.abs(q[0] / q[3]) > 1 + c.w * 0.6 / q[3] * proj[0]) continue; } gl.uniform3fv(p.u.uC, [c.p[0], c.p[1] - c.h * 0.4, c.p[2]]); gl.uniform2fv(p.u.uS, [c.w, c.h]); gl.uniform1f(p.u.uSeed, c.seed);
+        gl.uniform1f(p.u.uFogK, Math.min(0.4, 1 - Math.exp(-d * TH.fd))); gl.uniform1f(p.u.uA, (TH.night ? 0.55 : 1) * Math.min(1, Math.max(0, (d - 150) / 110))); gl.uniform1f(p.u.uSilver, Math.pow(Math.max(V3.dot(V3.mul(v, 1 / d), L), 0), 4)); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); draws++; } }
+    // the flock: crosses the far sky, then rests 20-40s (no draw while resting)
+    if (!flock && t >= flockNext) {
+      const dir = auto ? 1 : (Math.random() < 0.5 ? -1 : 1);
+      // while the camera orbits (+0.05 rad/s) lead it so the flock drifts across the view instead of out of it
+      flock = { t0: t, az0: cam.yaw + (auto ? 0.62 : 0), dir, R: 230 + Math.random() * 60, y: 105 + Math.random() * 25, dur: 26 };
+    }
+    if (flock) {
+      const u = (t - flock.t0) / flock.dur;
+      if (u >= 1) { flock = null; flockNext = t + 20 + Math.random() * 20; }
+      else {
+        const az = flock.az0 + flock.dir * (-0.55 + 1.1 * u), night = TH.night > 0.5, fa = Math.min(1, u / 0.15, (1 - u) / 0.15);
+        p = P.bird; gl.useProgram(p.p); gl.bindBuffer(gl.ARRAY_BUFFER, birdBuf); gl.enableVertexAttribArray(p.a.aB); gl.vertexAttribPointer(p.a.aB, 4, gl.FLOAT, false, 0, 0);
+        gl.uniformMatrix4fv(p.u.uVP, false, VP); gl.uniform3fv(p.u.uOff, [-Math.sin(az) * flock.R, flock.y + Math.sin(t * 0.4) * 3, -Math.cos(az) * flock.R]);
+        gl.uniform2f(p.u.uHd, -Math.cos(az) * flock.dir, Math.sin(az) * flock.dir); gl.uniform1f(p.u.uT, t); gl.uniform1f(p.u.uPx, H * DPR * (night ? 3.0 : 3.6));
+        const bc = TH.shade.map(v => Math.sqrt(v * 0.35)); gl.uniform4f(p.u.uBc, bc[0], bc[1], bc[2], fa); gl.uniform1f(p.u.uMode, night ? 1 : 0);
+        gl.depthMask(false); gl.blendFunc(gl.ONE, night ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA);
+        gl.drawArrays(gl.POINTS, 0, 28); draws++; gl.disableVertexAttribArray(p.a.aB);
+      }
+    }
     // glows (additive, no depth write)
     gl.blendFunc(gl.ONE, gl.ONE);
     p = P.glow; gl.useProgram(p.p); bindQuad(p); gl.uniformMatrix4fv(p.u.uVP, false, VP); gl.uniform3fv(p.u.uR, right); gl.uniform3fv(p.u.uU, [0, 1, 0]);
@@ -814,7 +864,7 @@ float tw=0.5+0.5*sin(uTime*(2.5+aC.a*3.0)+aC.a*50.0);vC=vec4(aC.rgb,tw);gl_Posit
     der = gl.getExtension('OES_standard_derivatives');
     P.mesh = prog(MESH_VS, (der ? '#extension GL_OES_standard_derivatives : enable\n#define BUMP 1\n' : '') + MESH_FS); P.sky = prog(FS_VS, SKY_FS); P.ground = prog(GROUND_VS, GROUND_FS);
     P.cloud = prog(BB_VS, CLOUD_FS); P.grass = prog(GRASS_VS, GRASS_FS);
-    P.glow = prog(BB_VS, GLOW_FS); P.shadow = prog(BB_VS, SHADOW_FS); P.flame = prog(BB_VS, G.Flame.FLAME_FS); if (G.Avatar) P.spr = prog(BB_VS, SPR_FS); P.pts = prog(PT_VS, PT_FS); P.aura = prog(AURA_VS, PT_FS);
+    P.glow = prog(BB_VS, GLOW_FS); P.shadow = prog(BB_VS, SHADOW_FS); P.flame = prog(BB_VS, G.Flame.FLAME_FS); if (G.Avatar) P.spr = prog(BB_VS, SPR_FS); P.pts = prog(PT_VS, PT_FS); P.aura = prog(AURA_VS, PT_FS); P.bird = prog(BIRD_VS, BIRD_FS);
     quad = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
     bbq = quad;
     ground = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, ground); const S = 2400; gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-S, 0, -S, S, 0, -S, -S, 0, S, S, 0, S]), gl.STATIC_DRAW);
@@ -828,5 +878,5 @@ float tw=0.5+0.5*sin(uTime*(2.5+aC.a*3.0)+aC.a*50.0);vC=vec4(aC.rgb,tw);gl_Posit
   function intro() { cam.dist = 460; cam.pitch = 1.15; cam.yaw = goal.yaw - 1.2; cam.tgt = [0, 40, 0]; overview(); }
   function setMe(o) { if (!me) return; if (o.color) { me.col = o.color; setMeSprite(o.color); } if (o.status) { me.label = o.status; const l = LB.find(x => x.f === me); if (l) l.e.textContent = o.status; } }
   function setCounts(map) { DISTRICTS.forEach(d => { d.count = map[d.id] || d.count; }); if (labels) makeLabels(); }
-  G.World = { init, start, stop, intro, flyTo, overview, focusWhale: () => focus(whale.p, 78, 0.18), focus, setTheme, setMe, setCounts, DISTRICTS, on: (e, f) => (listeners[e] = listeners[e] || []).push(f), get ok() { return !!gl; }, get fps() { return 1 / dtAvg; }, get __n() { return draws; }, get __objs() { return objs.length; } };
+  G.World = { init, start, stop, intro, flyTo, overview, focusWhale: () => focus(whale.p, 78, 0.18), focus, setTheme, setMe, setCounts, DISTRICTS, on: (e, f) => (listeners[e] = listeners[e] || []).push(f), get ok() { return !!gl; }, get fps() { return 1 / dtAvg; }, get __n() { return draws; }, get __objs() { return objs.length; }, get __flock() { return flock ? { state: 'flying', u: +((curT - flock.t0) / flock.dur).toFixed(3), dir: flock.dir } : { state: 'resting', next: +flockNext.toFixed(1) }; } };
 })(window);

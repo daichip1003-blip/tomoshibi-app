@@ -93,7 +93,7 @@
   // ---------- state ----------
   const KEY = 'tomoshibi.v2';
   const genId = () => 'TMS-' + Array.from({ length: 2 }, () => String(Math.floor(1000 + Math.random() * 9000))).join('-');
-  const defaults = () => ({ tv: 2, onboarded: false, name: '', id: genId(), color: 'tomoshibi', lang: 'ja', status: '', statusAt: 0, points: 0, streak: 0, lastDay: '', lit: 0, joined: ['yofukashi', 'world'], msgs: {}, theme: 'auto', notif: [], created: Date.now(), tr: true, seen: {}, stamps: [] });
+  const defaults = () => ({ tv: 2, onboarded: false, name: '', id: genId(), color: 'tomoshibi', lang: 'ja', status: '', statusAt: 0, points: 0, streak: 0, lastDay: '', lit: 0, joined: ['yofukashi', 'world'], msgs: {}, theme: 'auto', sfx: true, notif: [], created: Date.now(), tr: true, seen: {}, stamps: [] });
   let S; try { S = Object.assign(defaults(), JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { S = defaults(); }
   if (S.tv !== 2) { if (S.theme === 'night') S.theme = 'auto'; S.tv = 2; }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
@@ -263,11 +263,11 @@
   $('#crGo').onclick = () => { S.name = $('#crName').value.trim().slice(0, 12); S.color = crColor; S.lang = crLang; S.onboarded = true; save(); V(20); openStatus(true); };
 
   // ---------- status (required) ----------
-  let stRequired = false;
+  let stRequired = false, stHero = null;
   function openStatus(required) {
     stRequired = !!required; $('#statusScr').classList.add('on'); scene($('#statusScr'), tone());
     $('#stClose').style.visibility = stRequired ? 'hidden' : 'visible';
-    const f = $('#stFlame'); f.innerHTML = ''; liveAv(f, S.color, 136, { expr: 'hatena', floor: 0 });
+    const f = $('#stFlame'); f.innerHTML = ''; stHero = liveAv(f, S.color, 136, { expr: 'hatena', floor: 0 });
     const ch = $('#stChips'); ch.innerHTML = ''; D.SUGGEST.forEach(s => { const c = document.createElement('button'); c.className = 'chip'; c.textContent = s; c.onclick = () => { $('#stIn').value = s; upd(); V(8); }; ch.appendChild(c); });
     const inp = $('#stIn'); inp.value = stRequired ? '' : (S.status || '');
     const upd = () => { const v = inp.value.trim(); $('#stCt').textContent = inp.value.length + '/20'; $('#stGo').disabled = !v; $('#stBub').textContent = v; $('#stBub').classList.toggle('on', !!v); [...ch.children].forEach(c => c.classList.toggle('on', c.textContent === v)); };
@@ -275,12 +275,16 @@
   }
   $('#stClose').onclick = () => { if (!stRequired) $('#statusScr').classList.remove('on'); };
   $('#stGo').onclick = async () => {
-    const v = $('#stIn').value.trim(); if (!v) return;
-    S.status = v; S.statusAt = Date.now(); S.lit++; save(); V([20, 40, 60]);
+    const v = $('#stIn').value.trim(); if (!v || $('#stGo').disabled) return;
+    $('#stGo').disabled = true; // 2回押し防止（次に開いたときに upd() で戻る）
+    S.status = v; S.statusAt = Date.now(); S.lit++; save(); V([12, 70, 24]); // やさしい「とくん」
+    try { stHero && stHero.setExpr && stHero.setExpr('kirakira'); } catch (e) {}
+    const r = $('#stFlame').getBoundingClientRect(); kindle(r.left + r.width / 2, r.top + r.height * 0.55); chime();
+    await sleep(420); // 輪が広がるのを見せてから閉じる
     const wasReq = stRequired;
     $('#statusScr').classList.remove('on');
     if (wasReq) { await enterHome(); }
-    updateMe(); addPts(10);
+    updateMe(); glowMe(); addPts(10);
     toast('あなたの灯がともりました', S.color);
   };
 
@@ -406,6 +410,7 @@
     if (meMarker) meMarker.remove();
     const el = marker(S.status, S.color, true); let taps = [];
     el.onclick = ev => { ev.stopPropagation(); const now = Date.now(); taps = taps.filter(t => now - t < 900); taps.push(now); if (taps.length >= 3) { taps = []; V([60, 80, 60]); openSheet('sSos'); } else { V(10); el.classList.remove('ping'); void el.offsetWidth; el.classList.add('ping'); } };
+    if (Date.now() - litAt < 4000) el.classList.add('lit', 'ping'); // 灯した直後に地図ができた（初回）
     meMarker = new mapboxgl.Marker({ element: el, anchor: 'bottom' }).setLngLat(me).addTo(map);
     if (diskLbl) diskLbl.remove();
     const dl = document.createElement('div'); dl.className = 'disk-l'; dl.textContent = '約400m';
@@ -712,6 +717,39 @@
   function fxStart() { if (!fxRun) { fxSize(); fxLoop(); } }
   const FWC = ['255,200,80', '255,111,181', '116,192,252', '177,151,252', '94,224,181', '255,255,255'];
   function burst(x, y, col) { const n = 70; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, s = 2 + Math.random() * 2.6; fxNew.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, g: 0.035, dr: 0.985, life: 70 + Math.random() * 30, fade: 40, s: 1.8, col: Math.random() < .2 ? '255,255,255' : col }); } V(15); }
+  // 灯したときの演出：光の輪（DOM＋CSS、transform/opacityだけ）＋ 上へ昇る金と白の火花
+  function kindle(x, y) {
+    const k = document.createElement('div'); k.className = 'kindle'; k.style.left = x + 'px'; k.style.top = y + 'px'; k.innerHTML = '<b></b><i></i><i></i>';
+    document.body.appendChild(k); setTimeout(() => k.remove(), 1400);
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    fxSize(); for (let i = 0; i < 22; i++) fxNew.push({ x: x + (Math.random() - 0.5) * 30, y: y + (Math.random() - 0.5) * 20, vx: (Math.random() - 0.5) * 2.4, vy: -1.2 - Math.random() * 2, g: -0.01, dr: 0.97, life: 50 + Math.random() * 20, fade: 30, s: 1.6, col: i % 3 ? '255,210,122' : '255,255,255' });
+    fxP.push(fxNew.shift()); fxStart();
+  }
+  // やさしい鈴の音（WebAudioで合成。通話の call.ctx とは別）
+  let sfxCtx = null;
+  function chime() {
+    if (!S.sfx || document.hidden) return;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+      if (!sfxCtx) sfxCtx = new AC(); const c = sfxCtx; if (c.resume) c.resume();
+      const t0 = c.currentTime + 0.02, lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3200; lp.connect(c.destination);
+      [[659, 0, 0.06], [988, 0.08, 0.06], [1319, 0.16, 0.04]].forEach(([f, d, peak]) => {
+        const t = t0 + d, g = c.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0008, t + 1.1); g.connect(lp);
+        [[f, 1], [f * 2.76, 0.2]].forEach(([hz, v], j) => { const o = c.createOscillator(); o.type = 'sine'; o.frequency.value = hz; let n = g;
+          if (v !== 1) { n = c.createGain(); n.gain.value = v; n.connect(g); }
+          o.connect(n); o.start(t); o.stop(t + 1.2); o.onended = () => { o.disconnect(); if (n !== g) n.disconnect(); if (j === 0) g.disconnect(); }; });
+      });
+      setTimeout(() => { try { lp.disconnect(); } catch (e) {} }, 1600);
+    } catch (e) {}
+  }
+  // 地図の自分の灯を明るくして、画面の中央に戻す
+  let litAt = 0;
+  function glowMe() {
+    litAt = Date.now(); if (!meMarker) return;
+    const el = meMarker.getElement(); el.classList.remove('lit', 'ping'); void el.offsetWidth; el.classList.add('lit', 'ping');
+    clearTimeout(glowMe.t); glowMe.t = setTimeout(() => el.classList.remove('lit', 'ping'), 2200);
+    if (map) map.easeTo(Object.assign(VIEW(), { duration: 1000 }));
+  }
   function runEvent(id) {
     closeSheet(); fxSize();
     if (id === 'meteor') { toast('流星群がはじまりました'); for (let i = 0; i < 46; i++) setTimeout(() => { fxP.push({ k: 'm', x: Math.random() * innerWidth * 1.3, y: -20, vx: -5 - Math.random() * 4, vy: 4 + Math.random() * 3, life: 90, fade: 30 }); fxStart(); }, i * 140); }
@@ -733,6 +771,7 @@
       b.onclick = () => { if (S.color === k) return; S.color = k; save(); V(12); renderMe(); renderMeBits(); placeMarkers(); updateMe(); toast(`灯の色を「${q.name}」にしました`, k); }; sw.appendChild(b); });
     const lg = $('#meLang'); lg.innerHTML = ''; D.LANGS.forEach(l => { const c = document.createElement('button'); c.className = 'chip' + (l.id === S.lang ? ' on' : ''); c.textContent = l.name; c.onclick = () => { S.lang = l.id; save(); V(8); renderMe(); }; lg.appendChild(c); });
     $$('#meTheme .chip').forEach(c => { c.classList.toggle('on', c.dataset.v === S.theme); c.onclick = () => { S.theme = c.dataset.v; save(); V(8); applyTheme(); renderMe(); }; });
+    $$('#meSfx .chip').forEach(c => { c.classList.toggle('on', (c.dataset.v === '1') === !!S.sfx); c.onclick = () => { S.sfx = c.dataset.v === '1'; save(); V(8); if (S.sfx) chime(); renderMe(); }; });
     const P = [
       ['pin', '#74C0FC', '位置はぼかして使う', '正確な位置は保存せず、約400mの範囲のどこかに置き直して表示します。', 1],
       ['device', '#8E7CFF', '記録はこの端末の中だけ', '呼び名・会話・ポイントは、いまはこの端末にだけ保存されます。', 1],

@@ -201,6 +201,14 @@ svg.ic{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;str
 .mk-s{width:32px;height:8px;border-radius:50%;background:radial-gradient(closest-side,rgba(6,8,26,.45),rgba(6,8,26,0));margin-top:-6px}
 .mk.me .ring{position:absolute;left:50%;bottom:-6px;width:56px;height:20px;margin-left:-28px;border-radius:50%;border:2px solid rgba(255,210,122,.9);animation:mring 2.4s ease-out infinite;pointer-events:none}
 .mk.me .ring.r2{animation-delay:1.2s}
+/* 灯したときの光の輪（transform/opacityだけ。filterなし）と、地図の自分の灯が明るく脈打つ */
+.kindle{position:fixed;z-index:169;width:0;height:0;pointer-events:none}
+.kindle>*{position:absolute;left:-60px;top:-60px;width:120px;height:120px;border-radius:50%}
+.kindle b{background:radial-gradient(closest-side,rgba(255,226,160,.85),rgba(255,190,90,.25) 60%,rgba(255,190,90,0));animation:kFlash .7s ease-out forwards}
+.kindle i{border:2px solid rgba(255,214,130,.95);box-shadow:0 0 18px rgba(255,200,110,.6);animation:kRing 1s cubic-bezier(.2,.7,.2,1) both}
+.kindle i+i{animation-delay:.08s;border-color:rgba(232,240,255,.8)}
+@keyframes kFlash{0%{transform:scale(.3);opacity:0}25%{opacity:1}100%{transform:scale(1.8);opacity:0}}
+@keyframes kRing{0%{transform:scale(.2);opacity:1}100%{transform:scale(4.2);opacity:0}}
 @keyframes mring{0%{transform:scale(.4);opacity:1}100%{transform:scale(2.6);opacity:0}}
 .mk.ping .flame{animation:ping .6s var(--sp)}
 @keyframes ping{40%{transform:scale(1.35) translateY(-6px)}}
@@ -665,3 +673,8 @@ h1,h2,h3,.cr-title,.st-title,.onb-txt h2{letter-spacing:.04em;font-feature-setti
 .seg{background:rgba(255,255,255,.1);box-shadow:none}
 .seg .ind{background:#fff;box-shadow:0 10px 22px -10px rgba(150,160,255,.6)}
 .seg button.on{color:var(--plumInk)}
+
+/* 第6弾：灯した直後、地図の自分の灯（.mk::before の光の円を使い回す） */
+.mk.me.lit::before{animation:litGlow 2s ease-out;background:radial-gradient(closest-side,rgba(255,214,130,.8),rgba(255,180,90,.3) 55%,rgba(255,180,90,0))}
+.mk.me.lit .ring{border-color:#FFE6A8;box-shadow:0 0 10px rgba(255,200,110,.85)}
+@keyframes litGlow{0%{transform:scale(.5);opacity:0}22%{transform:scale(2.6);opacity:1}100%{transform:scale(1);opacity:1}}

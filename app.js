@@ -470,7 +470,7 @@
   $('#dimBtn').textContent = is3d() ? '2D' : '3D';
   function marker(status, color, mine) {
     const e = document.createElement('div'); e.className = 'mk' + (mine ? ' me' : '');
-    e.innerHTML = `<div class="mk-b">${esc(status)}</div>`;
+    e.innerHTML = `<div class="mk-b"><span class="mk-t">${esc(status)}</span></div>`;
     const f = F(color, mine ? 50 : 31); e.appendChild(f);
     const s = document.createElement('i'); s.className = 'mk-s'; e.appendChild(s);
     if (mine) e.insertAdjacentHTML('beforeend', '<i class="ring"></i><i class="ring r2"></i><i class="disk-l">約400m</i>');
@@ -504,7 +504,7 @@
   function dropStamp(k) { const s = { k, ll: [me[0] + (Math.random() - 0.5) * 0.004, me[1] + (Math.random() - 0.3) * 0.003], at: Date.now() }; S.stamps.push(s); save(); renderStamp(s); addPts(3); toast('スタンプを置きました。24時間で消えます', S.color); }
   $('#stampBtn').onclick = () => pickStamp('地図に置くと、24時間で消えます', dropStamp);
   function updateMe() {
-    if (meMarker) { const b = meMarker.getElement().querySelector('.mk-b'); b.textContent = S.status; }
+    if (meMarker) { const b = meMarker.getElement().querySelector('.mk-t') || meMarker.getElement().querySelector('.mk-b'); b.textContent = S.status; }
     if (window.World && World.ok) World.setMe({ status: S.status, color: S.color });
     renderMeBits();
   }
@@ -842,11 +842,11 @@
   // ---------- me ----------
   function renderMe() {
     const p = PAL[S.color];
-    $('#idcard').innerHTML = `<div class="top"><span>TOMOSHIBI ID</span><span class="chip-l">${ic('globe')}${(D.LANGS.find(l => l.id === S.lang) || {}).name || ''}</span></div>
-      <div class="mid"><i class="ava" id="idAva"></i><div style="min-width:0"><h3>${esc(S.name || 'あなた')}</h3><div class="num">${S.id}</div><div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap"><span class="chip-l">${ic('pin')}約400mにぼかし中</span></div></div></div>
+    $('#idcard').innerHTML = `<div class="top"><span>TOMOSHIBI ID</span><span class="tagl">${ic('globe')}${(D.LANGS.find(l => l.id === S.lang) || {}).name || ''}</span></div>
+      <div class="mid"><i class="ava" id="idAva"></i><div style="min-width:0"><h3>${esc(S.name || 'あなた')}</h3><div class="num">${S.id}</div><div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap"><span class="tagl">${ic('pin')}約400mにぼかし中</span></div></div></div>
 `;
     const lit = S.statusAt && Date.now() - S.statusAt < 6 * 3600e3;
-    $('#meBub').innerHTML = `<div class="bub b1"><b>${S.points.toLocaleString()}</b><small>ポイント</small></div><div class="bub b2"><b>${S.streak}</b><small>連続日数</small></div><div class="bub b3"><b>${S.lit}</b><small>灯した</small></div><span class="btag">${lit ? '今夜も灯ってる' : 'まだ灯していない'}</span>`;
+    $('#meBub').innerHTML = `<div class="rec"><div class="pt"><b>${S.points.toLocaleString()}</b><small>ポイント</small></div><div><b>${S.streak}</b><small>連続日数</small></div><div><b>${S.lit}</b><small>灯した回数</small></div></div><p class="rec-n${lit ? ' on' : ''}"><i></i>${lit ? '今夜も灯ってる' : 'まだ灯していない'}</p>`;
     const OL = S.odaiLog || [];
     $('#meOdaiN').textContent = OL.length ? `これまで ${OL.length} の夜` : '';
     $('#meOdai').innerHTML = OL.length ? OL.slice(0, 5).map(x => { const d = new Date(x.n * 864e5); return `<div class="od-row"><span class="od-d">${d.getUTCMonth() + 1}/${d.getUTCDate()}</span><div><small>${esc(x.q)}</small><b>${esc(x.a)}</b></div></div>`; }).join('') : '<p class="od-none">今夜のお題に答えると、ここに夜のことばがたまっていきます。</p>';
@@ -864,7 +864,7 @@
       ['shield', '#FFD27A', '荒らしを入りにくく', '吹き出しは20文字まで。通報・ブロックはサーバー版で追加します。', 0],
       ['users', '#FF8FB1', 'ひとつのIDで、どの端末からも', 'スマホ・PC・タブレットから同じ灯で入れるようにするのは、サーバー版からです。', 0],
     ];
-    $('#privacy').innerHTML = P.map(([i, c, b, s, ok]) => `<div class="li pop-in"><i class="gorb" style="--c:${c};--c2:${shade(c)}">${ic(i)}</i><div><b>${b}</b><small>${s}</small></div>${ok ? `<span class="ok">${ic('check')}</span>` : '<span class="chip-l" style="color:var(--sub);margin-left:auto;flex:none">予定</span>'}</div>`).join('');
+    $('#privacy').innerHTML = P.map(([i, c, b, s, ok]) => `<div class="li pop-in"><i class="gorb" style="--c:${c};--c2:${shade(c)}">${ic(i)}</i><div><b>${b}</b><small>${s}</small></div>${ok ? `<span class="ok">${ic('check')}</span>` : '<span class="tagl plan">予定</span>'}</div>`).join('');
   }
   $('#sosOpen').onclick = () => openSheet('sSos');
   let resetArm = 0; $('#resetBtn').onclick = () => { if (Date.now() - resetArm < 3000) { localStorage.removeItem(KEY); location.reload(); } else { resetArm = Date.now(); toast('もう一度押すと、すべて消えます'); V(40); } };

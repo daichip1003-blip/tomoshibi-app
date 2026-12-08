@@ -305,9 +305,14 @@ gl_PointSize=clamp(uPx*(0.6+aC.a)*(1.2+tw)/gl_Position.w,1.0,40.0);}`;
 float core=1.0-smoothstep(0.0,0.22,length(d));float cross=(1.0-smoothstep(0.0,0.05,min(d.x,d.y)))*(1.0-smoothstep(0.1,0.5,max(d.x,d.y)));
 float a=max(core,cross*vC.a)*(0.45+0.55*vC.a);gl_FragColor=vec4(vC.rgb*a,0.0);}`;
 
-  const AURA_VS = `attribute vec3 aP;attribute vec4 aC;uniform mat4 uVP;uniform vec3 uOff;uniform float uTime,uPx;varying vec4 vC;
+  // uMe = 自分の灯の胸の位置(xyz)と、ホタルが寄ってくる半径(w)。uMk = 寄ってくる強さ（0 で何もしない。クジラのまわりの粒は 0）
+  const AURA_VS = `attribute vec3 aP;attribute vec4 aC;uniform mat4 uVP;uniform vec3 uOff;uniform float uTime,uPx,uMk;uniform vec4 uMe;varying vec4 vC;
 void main(){float a=uTime*(0.12+aC.a*0.25)+aC.a*6.28;float c=cos(a),s=sin(a);vec3 p=vec3(aP.x*c-aP.z*s,aP.y+sin(uTime*0.9+aC.a*20.0)*1.6,aP.x*s+aP.z*c)+uOff;
-float tw=0.5+0.5*sin(uTime*(2.5+aC.a*3.0)+aC.a*50.0);vC=vec4(aC.rgb,tw);gl_Position=uVP*vec4(p,1.0);gl_PointSize=clamp(uPx*(0.7+aC.a)*(1.2+tw)/gl_Position.w,1.5,36.0);}`;
+float tw=0.5+0.5*sin(uTime*(2.5+aC.a*3.0)+aC.a*50.0);float k=0.0;
+if(uMk>0.0){vec3 dv=(p-uMe.xyz)*vec3(1.0,0.4,1.0);k=uMk*(1.0-smoothstep(uMe.w*0.6,uMe.w,length(dv)));
+ float b=uTime*(2.2+aC.a*2.0)+aC.a*40.0;float rr=0.7+aC.a*0.9;
+ p=mix(p,uMe.xyz+vec3(cos(b)*rr,0.25+sin(b*1.3)*0.45,sin(b)*rr),k*0.85);}
+vC=vec4(aC.rgb*(1.0+k*1.4),max(tw,k));gl_Position=uVP*vec4(p,1.0);gl_PointSize=clamp(uPx*(0.7+aC.a)*(1.2+tw)*(1.0+k*0.8)/gl_Position.w,1.5,36.0);}`;
   // a far flock of birds (day/dusk: little V silhouettes) / lights (night): all 28 in one POINTS draw
   const BIRD_VS = `attribute vec4 aB;uniform mat4 uVP;uniform vec3 uOff;uniform vec2 uHd;uniform float uT,uPx;varying float vF,vK;
 void main(){float w=aB.w;vec3 b=aB.xyz*vec3(1.7,1.8,2.6)+vec3(sin(uT*0.7+w*6.28),sin(uT*0.9+w*9.0)*0.5,cos(uT*0.6+w*5.0))*1.2;
@@ -361,7 +366,7 @@ gl_FragColor=vec4(uBc.rgb*a,a);}`;
   // ---------- districts / content ----------
   const PAST = { pink: '#FF8FC8', mint: '#5EE0B5', sky: '#74C0FC', lemon: '#FFD43B', lav: '#B197FC', peach: '#FFA94D', rose: '#FF6B9A', blue: '#5C7CFA' };
   const DISTRICTS = [
-    { id: 'nature', name: '大自然', sub: '夕暮れの草原と浮島。ホタルの中で、ゆっくり話す', col: '#9BE07A', kind: 'nature', go: { t: 'room', id: 'yofukashi' } },
+    { id: 'nature', name: '大自然', sub: '夕暮れの草原と浮島。ホタルの中で、ゆっくり話す', col: '#9BE07A', kind: 'nature', go: null },
     { id: 'yofukashi', name: '夜ふかし広場', sub: '眠れない夜の、ゆるい雑談', col: PAST.lav, kind: 'dome', go: { t: 'room', id: 'yofukashi' } },
     { id: 'stadium', name: 'スタジアム', sub: 'スポーツをみんなで観戦', col: PAST.mint, kind: 'stadium', go: { t: 'watch', tab: 'sports' } },
     { id: 'theater', name: 'シアター', sub: '動画をいっしょに見る', col: PAST.sky, kind: 'theater', go: { t: 'watch', tab: 'together' } },
@@ -475,7 +480,7 @@ gl_FragColor=vec4(uBc.rgb*a,a);}`;
     // --- fireflies over 大自然 (drawn with the orbiting-point shader, centred on the district) ---
     { const fp = [], fc = ['#E8FF9A', '#FFF3A0', '#C8FF8A', '#FFFBD8'];
       for (let i = 0; i < 70; i++) { const a = rnd() * Math.PI * 2, R = 3 + Math.sqrt(rnd()) * 16, c = hex(fc[i % fc.length]); fp.push(Math.cos(a) * R, 1 + rnd() * 8, Math.sin(a) * R, c[0] * 0.9, c[1] * 0.9, c[2] * 0.7, rnd()); }
-      ffN = fp.length / 7; ffBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, ffBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(fp), gl.STATIC_DRAW); }
+      ffN = fp.length / 7; FFD = new Float32Array(fp); FFP = new Float32Array(ffN * 3); ffBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, ffBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(fp), gl.STATIC_DRAW); }
     // --- clouds: 14 soft noise cards (far layer + a few near ones that drift over the far town) ---
     clouds.length = 0; // 16 cards spread evenly round the sky (any view sees 3-5 far ones)
     for (let i = 0; i < 16; i++) { const near = i % 4 === 3, a = i / 16 * Math.PI * 2 + (rnd() - 0.5) * 0.3, R = near ? 120 + rnd() * 50 : 190 + rnd() * 150, w = near ? 45 + rnd() * 20 : 70 + rnd() * 55;
@@ -508,12 +513,103 @@ gl_FragColor=vec4(uBc.rgb*a,a);}`;
     { const rg = mesh(torus(1, 0.006, 128, 6)); [[-300, 210, -520, 230, [1.25, 0.3, 0.1]], [380, 160, -430, 170, [1.4, -0.5, 0.2]], [120, 300, 560, 260, [1.1, 2.6, -0.2]], [-520, 140, 260, 150, [1.5, 1.2, 0.3]]].forEach(([x, y, z, r, rr]) => add(rg, { p: [x, y, z], s: [r, r * 4, r], r: rr, col: mute('#BFE6FF', 0.55), em: 0.15, a: 0.22, skyring: 1, far: 1, rim: 0.2, mat: -1, rough: 0.3, base: -1000 }, skyObjs)); }
     me = { p: [0, 9, 44], w: 4.4, h: 5.5, col: 'tomoshibi', face: 1, seed: 7.7, speed: 0.6, a: 1, bob: 0, label: 'あなた', me: 1, av: 1 };
     flames.push(me);
+    // 広場に入ったときに島の上を歩く人たち（8人まで使い回す。ふだんは描かない）
+    PZ.ppl.length = 0;
+    for (let i = 0; i < 8; i++) { const f = { p: [0, -999, 0], w: 1.75, h: 2.2, col: FC[i % FC.length], face: 1, seed: rnd() * 9, speed: 0.55 + rnd() * 0.35, a: 1, av: 1, pz: 1, hide: 1 };
+      flames.push(f); PZ.ppl.push({ f, x: 0, z: 0, tx: 0, tz: 0, wait: 0, next: 0, until: 0, on: 0, act: 0, name: '', lines: [], replies: [], li: 0, b: null }); }
     NAT = DISTRICTS.find(x => x.kind === 'nature') || null;
     // 物ごとの行列は1回だけ作る。動く物（dyn）だけ毎フレーム計算し直す
     spinners.forEach(sp => { sp.o.dyn = 1; });
     for (const o of objs.concat(skyObjs)) { o.M = new Float32Array(16); o.Mok = 0; o.dyn = o.dyn || !!(o.grp || o.wave || o.spin || o.fluke || o.fin); if (o.ringHalf) o.Mx = new Float32Array(16); }
   }
   let me = null;
+
+  // ---------- 広場に入る（島の上を歩く・話す） ----------
+  // 歩ける場所：[島の中心からの上面の高さ, 内側の半径（建物をよける）, 外側の半径]
+  const WALK = { nature: [0.8, 1.2, 7.6], dome: [0.8, 5.0, 8.1], stadium: [1.35, 0, 4.2], theater: [1.6, 0.9, 5.4], globe: [0.8, 4.0, 8.1], tower: [0.8, 4.3, 8.1], track: [1.05, 0.8, 4.0], lounge: [0.8, 4.7, 8.1], stage: [0.8, 5.6, 8.1] };
+  const PZ = { d: null, y: 0.8, r0: 0, r1: 8, me: [0, 0, 0], to: [0, 0, 0], ppl: [], meB: null, meUntil: 0, gap: 0, replyAt: 0, ffR: 3.4, ffUntil: 0, ffN: -1, mk: { x: 0, z: 0, t0: -9 }, moving: 0 };
+  let FFD = null, FFP = null;
+  const ME_W = 4.4, ME_H = 5.5;
+  // 歩ける輪の中のランダムな点（島の中心から見た x,z を o に書く）
+  function rndSpot(o) { const r0 = PZ.r0, r1 = PZ.r1, r = Math.sqrt(r0 * r0 + Math.random() * (r1 * r1 - r0 * r0)), a = Math.random() * Math.PI * 2; o.tx = Math.cos(a) * r; o.tz = Math.sin(a) * r; }
+  function clampSpot(x, z, o) { let r = Math.hypot(x, z); if (r < 1e-3) { x = PZ.me[0]; z = PZ.me[2]; r = Math.hypot(x, z) || 1; }
+    const k = r > PZ.r1 ? PZ.r1 / r : r < PZ.r0 ? PZ.r0 / r : 1; o[0] = x * k; o[2] = z * k; }
+  function bubble(b, name, text) { if (!b) return; b.n.textContent = name; b.t.textContent = text; b.e.classList.add('on'); b.on = 1; }
+  function unbubble(b) { if (b && b.on) { b.e.classList.remove('on'); b.on = 0; } }
+  function exitPlaza() {
+    if (!PZ.d) return; PZ.d = null;
+    for (const pp of PZ.ppl) { pp.act = 0; pp.f.hide = 1; unbubble(pp.b); }
+    unbubble(PZ.meB);
+    for (const f of flames) if (f.av && !f.pz) f.hide = 0;
+    if (me) { me.w = ME_W; me.h = ME_H; me.p[0] = 0; me.p[2] = 44; me.a = 1; }
+  }
+  function enter(id, o) {
+    const d = DISTRICTS.find(x => x.id === id); if (!d || !gl) return false;
+    o = o || {}; exitPlaza();
+    const w = WALK[d.kind] || WALK.dome; PZ.d = d; PZ.y = w[0]; PZ.r0 = w[1]; PZ.r1 = w[2];
+    const rs = PZ.r0 ? (PZ.r0 + PZ.r1) / 2 : PZ.r1 * 0.55;
+    PZ.me[0] = PZ.to[0] = Math.sin(d.ang) * rs; PZ.me[2] = PZ.to[2] = Math.cos(d.ang) * rs;
+    me.w = 1.9; me.h = 2.4;
+    const people = (o.people || []).slice(0, PZ.ppl.length);
+    PZ.ppl.forEach((pp, i) => { const q = people[i]; pp.act = q ? 1 : 0; pp.f.hide = q ? 0 : 1; unbubble(pp.b); if (!q) return;
+      pp.name = q.u; pp.lines = q.lines && q.lines.length ? q.lines : ['こんばんは']; pp.replies = q.replies && q.replies.length ? q.replies : pp.lines; pp.li = Math.floor(Math.random() * pp.lines.length);
+      if (q.c) pp.f.col = q.c; rndSpot(pp); pp.x = pp.tx; pp.z = pp.tz; rndSpot(pp); pp.wait = Math.random() * 3; pp.next = curT + 1.2 + i * 2.6 + Math.random() * 2; });
+    // ほかの場所に浮かんでいる灯のうち、この島のまわりのものは隠す（島の上の人と見分けやすく）
+    for (const f of flames) if (f.av && !f.pz && !f.me) f.hide = Math.hypot(f.p[0] - d.pos[0], f.p[2] - d.pos[2]) < 30 ? 1 : 0;
+    PZ.gap = curT + 1; PZ.replyAt = 0; PZ.ffN = -1; PZ.ffUntil = 0; PZ.ffR = 3.4; PZ.mk.t0 = -9; unbubble(PZ.meB);
+    auto = false; let yw = d.ang; while (yw - cam.yaw > Math.PI) yw -= Math.PI * 2; while (yw - cam.yaw < -Math.PI) yw += Math.PI * 2;
+    goal.yaw = yw; goal.pitch = 0.36; goal.dist = 11.5; goal.tgt = [d.cur[0] + PZ.me[0], d.cur[1] + PZ.y + 1.3, d.cur[2] + PZ.me[2]];
+    emit('enter', d); return true;
+  }
+  function leave() { if (PZ.d) { exitPlaza(); emit('leave'); } overview(); }
+  function say(text) { if (!PZ.d || !text) return; bubble(PZ.meB, 'あなた', text); PZ.meUntil = curT + 6; PZ.replyAt = curT + 2 + Math.random() * 1.5; }
+  // 毎フレーム：自分と島の人たちを動かす（メモリを作らない）
+  function plazaStep(t, dt) {
+    const d = PZ.d, cx = d.cur[0], cy = d.cur[1] + PZ.y, cz = d.cur[2];
+    const dx = PZ.to[0] - PZ.me[0], dz = PZ.to[2] - PZ.me[2], L = Math.hypot(dx, dz);
+    if (L > 0.02) { const st = Math.min(L, dt * (1.1 + Math.min(L, 3) * 0.8)); PZ.me[0] += dx / L * st; PZ.me[2] += dz / L * st; PZ.moving = 1; } else PZ.moving = 0;
+    me.p[0] = cx + PZ.me[0]; me.p[1] = cy + (PZ.moving ? Math.abs(Math.sin(t * 6.5)) * 0.1 : 0); me.p[2] = cz + PZ.me[2]; me.a = 1;
+    goal.tgt[0] = me.p[0]; goal.tgt[1] = cy + 1.3; goal.tgt[2] = me.p[2];
+    goal.pitch = Math.max(0.1, Math.min(0.95, goal.pitch)); goal.dist = Math.max(6, Math.min(22, goal.dist));
+    let near = null, nd = 1e9;
+    for (const pp of PZ.ppl) { if (!pp.act) continue; const f = pp.f;
+      if (pp.wait > 0) pp.wait -= dt;
+      else { const ex = pp.tx - pp.x, ez = pp.tz - pp.z, el = Math.hypot(ex, ez);
+        if (el < 0.05) { pp.wait = 2 + Math.random() * 5; rndSpot(pp); } else { const st = Math.min(el, dt * 0.55); pp.x += ex / el * st; pp.z += ez / el * st; } }
+      f.p[0] = cx + pp.x; f.p[1] = cy; f.p[2] = cz + pp.z;
+      const dm = Math.hypot(f.p[0] - me.p[0], f.p[2] - me.p[2]); if (dm < nd) { nd = dm; near = pp; }
+      // 近い人ほどはっきり大きく、遠い人は薄く小さく
+      const fa = Math.max(0.3, Math.min(1, 1.3 - dm / 9)); f.a = fa; const sc = 0.72 + 0.28 * fa; f.w = 1.75 * sc; f.h = 2.2 * sc;
+      if (pp.b && pp.b.on && t > pp.until) unbubble(pp.b);
+      if (t > pp.next && t > PZ.gap) { pp.li = (pp.li + 1) % pp.lines.length; bubble(pp.b, pp.name, pp.lines[pp.li]); pp.until = t + 5.5; pp.next = t + 10 + Math.random() * 14; PZ.gap = t + 2.4; }
+    }
+    if (PZ.meB && PZ.meB.on && t > PZ.meUntil) unbubble(PZ.meB);
+    // 話しかけたら、いちばん近い人がひと言返す
+    if (PZ.replyAt && t > PZ.replyAt) { PZ.replyAt = 0; if (near) { bubble(near.b, near.name, near.replies[Math.floor(Math.random() * near.replies.length)]); near.until = t + 5.5; near.next = Math.max(near.next, t + 8); PZ.gap = t + 2; } }
+    // ホタル（大自然）：シェーダーと同じ式で位置を出して、寄ってきた数を数える
+    if (d === NAT && FFD) {
+      const goalR = 3.4 + 3.8 * Math.max(0, Math.min(1, (PZ.ffUntil - t) / 1.5)); PZ.ffR += (goalR - PZ.ffR) * (1 - Math.exp(-dt * 2));
+      const T = t * 0.35, mx = me.p[0], my = me.p[1] + 1.2, mz = me.p[2], lim = PZ.ffR * 0.8; let n = 0;
+      for (let i = 0; i < ffN; i++) { const j = i * 7, r = FFD[j + 6], a = T * (0.12 + r * 0.25) + r * 6.28, c = Math.cos(a), s = Math.sin(a);
+        const x = FFD[j] * c - FFD[j + 2] * s + d.cur[0], y = FFD[j + 1] + Math.sin(T * 0.9 + r * 20) * 1.6 + d.cur[1], z = FFD[j] * s + FFD[j + 2] * c + d.cur[2];
+        FFP[i * 3] = x; FFP[i * 3 + 1] = y; FFP[i * 3 + 2] = z;
+        const ex = x - mx, ey = (y - my) * 0.4, ez = z - mz; if (ex * ex + ey * ey + ez * ez < lim * lim) n++; }
+      if (n !== PZ.ffN) { PZ.ffN = n; emit('fireflies', n); }
+    }
+  }
+  function plazaTap(x, y) {
+    const r = cv.getBoundingClientRect(), nx = (x - r.left) / r.width * 2 - 1, ny = -((y - r.top) / r.height * 2 - 1);
+    const a = M4.xf(IVP, [nx, ny, 1]), dir = V3.norm([a[0] / a[3] - camPos[0], a[1] / a[3] - camPos[1], a[2] / a[3] - camPos[2]]);
+    const d = PZ.d, ys = d.cur[1] + PZ.y;
+    // ホタルをタップ：ふわっと明るくなって、まわりのホタルが寄ってくる
+    if (d === NAT && FFP) { for (let i = 0; i < ffN; i++) { if (!projTo(FFP[i * 3], FFP[i * 3 + 1], FFP[i * 3 + 2])) continue;
+        if (Math.hypot(PJ[0] - (x - r.left), PJ[1] - (y - r.top)) < 36) { PZ.ffUntil = curT + 6; emit('ffcall'); break; } } }
+    if (dir[1] >= -0.01) return;
+    const k = (ys - camPos[1]) / dir[1]; if (k <= 0) return;
+    const hx = camPos[0] + dir[0] * k - d.cur[0], hz = camPos[2] + dir[2] * k - d.cur[2];
+    if (Math.hypot(hx, hz) > PZ.r1 + 6) return; // 島の外（遠く）をタップしたときは動かない
+    clampSpot(hx, hz, PZ.to); PZ.mk.x = PZ.to[0]; PZ.mk.z = PZ.to[2]; PZ.mk.t0 = curT; emit('walk');
+  }
 
   // ---------- wind-blown grass on 大自然 (one mesh, one draw) ----------
   let grassBuf = null, grassN = 0;
@@ -633,8 +729,21 @@ gl_FragColor=vec4(uBc.rgb*a,a);}`;
     DISTRICTS.forEach(d => { const e = document.createElement('button'); e.className = 'wl wl-d'; e.style.setProperty('--c', d.col);
       e.innerHTML = `<b>${d.name}</b><span><i></i>${(d.count || 0).toLocaleString()} 人</span>`; e.onclick = ev => { ev.stopPropagation(); flyTo(d.id); };
       labels.appendChild(e); LB.push({ e, d, off: 15, kind: 'd' }); });
-    flames.filter(f => f.av).forEach(f => { const e = document.createElement('div'); e.className = 'wl wl-a' + (f.me ? ' me' : ''); e.textContent = f.label; labels.appendChild(e); LB.push({ e, f, kind: 'a' }); });
+    flames.filter(f => f.av && !f.pz).forEach(f => { const e = document.createElement('div'); e.className = 'wl wl-a' + (f.me ? ' me' : ''); e.textContent = f.label; labels.appendChild(e); LB.push({ e, f, kind: 'a' }); });
     LA = LB.filter(l => l.kind === 'a');
+    // 広場の中の吹き出し（白い紙＋下のしっぽ。押せない）
+    const mk = me => { const e = document.createElement('div'); e.className = 'wb' + (me ? ' me' : ''); e.setAttribute('aria-hidden', 'true');
+      const n = document.createElement('small'), t = document.createElement('span'); e.appendChild(n); e.appendChild(t); labels.appendChild(e); return { e, n, t, on: 0, op: -1 }; };
+    PZ.meB = mk(1); for (const pp of PZ.ppl) pp.b = mk(0);
+  }
+  function placeBubble(b, f) {
+    const st = b.e.style;
+    if (!b.on || !projTo(f.p[0], f.p[1] + f.h + 0.2, f.p[2])) { if (b.op !== 0) { st.opacity = 0; b.op = 0; } return; }
+    const fa = f.me ? 1 : f.a, sc = Math.round(Math.max(0.68, Math.min(1, 13 / PJ[2])) * (0.8 + 0.2 * fa) * 100) / 100, op = Math.round(Math.max(0.45, fa) * 20) / 20;
+    const x = Math.round(PJ[0] * 4) / 4, y = Math.round(PJ[1] * 4) / 4, z = 20000 - Math.round(PJ[2] * 10);
+    if (op !== b.op) { st.opacity = op; b.op = op; }
+    if (x !== b.x || y !== b.y || sc !== b.sc) { st.transform = `translate3d(${x}px,${y}px,0) translate(-50%,-100%) scale(${sc})`; b.x = x; b.y = y; b.sc = sc; }
+    if (z !== b.z) { st.zIndex = z; b.z = z; }
   }
 
   // ---------- input ----------
@@ -645,13 +754,14 @@ gl_FragColor=vec4(uBc.rgb*a,a);}`;
     cv.addEventListener('pointermove', e => { if (!ptrs.has(e.pointerId)) return; const pr = ptrs.get(e.pointerId); const dx = e.clientX - pr[0], dy = e.clientY - pr[1]; ptrs.set(e.pointerId, [e.clientX, e.clientY]);
       moved += Math.abs(dx) + Math.abs(dy);
       if (ptrs.size === 1) { goal.yaw -= dx * 0.006; goal.pitch = Math.max(0.06, Math.min(1.25, goal.pitch + dy * 0.004)); }
-      else if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; const d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch0) goal.dist = Math.max(16, Math.min(360, goal.dist * pinch0 / d)); pinch0 = d; } });
+      else if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; const d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch0) goal.dist = Math.max(PZ.d ? 6 : 16, Math.min(PZ.d ? 22 : 360, goal.dist * pinch0 / d)); pinch0 = d; } });
     const up = e => { if (!ptrs.has(e.pointerId)) return; ptrs.delete(e.pointerId); pinch0 = 0;
       if (performance.now() - downAt < 300 && moved < 10 && ptrs.size === 0) pick(e.clientX, e.clientY); };
     cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
-    cv.addEventListener('wheel', e => { e.preventDefault(); goal.dist = Math.max(16, Math.min(360, goal.dist * (1 + e.deltaY * 0.001))); }, { passive: false });
+    cv.addEventListener('wheel', e => { e.preventDefault(); goal.dist = Math.max(PZ.d ? 6 : 16, Math.min(PZ.d ? 22 : 360, goal.dist * (1 + e.deltaY * 0.001))); }, { passive: false });
   }
   function pick(x, y) {
+    if (PZ.d) { plazaTap(x, y); return; }
     const r = cv.getBoundingClientRect(), nx = (x - r.left) / r.width * 2 - 1, ny = -((y - r.top) / r.height * 2 - 1);
     const a = M4.xf(IVP, [nx, ny, 1]), p = [a[0] / a[3], a[1] / a[3], a[2] / a[3]], dir = V3.norm(V3.sub(p, camPos));
     { const oc = V3.sub(camPos, whale.p), b = V3.dot(oc, dir), h = b * b - (V3.dot(oc, oc) - 24 * 24); if (h > 0 && -b - Math.sqrt(h) > 0) { focus(whale.p, 78, 0.18); emit('whale'); return; } }
@@ -661,11 +771,12 @@ gl_FragColor=vec4(uBc.rgb*a,a);}`;
   }
   function flyTo(id) {
     const d = DISTRICTS.find(x => x.id === id); if (!d) return;
+    if (PZ.d) { exitPlaza(); emit('leave'); }
     auto = false; goal.tgt = V3.add(d.pos, [0, 6, 0]); goal.dist = 52; goal.pitch = 0.3; let yw = d.ang; while (yw - cam.yaw > Math.PI) yw -= Math.PI * 2; while (yw - cam.yaw < -Math.PI) yw += Math.PI * 2; goal.yaw = yw;
     emit('district', d);
   }
   function focus(pos, dist, pitch) { auto = false; goal.tgt = [pos[0], pos[1], pos[2]]; goal.dist = dist; goal.pitch = pitch; }
-  function overview() { auto = true; goal.tgt = [0, 30, 0]; goal.dist = 175; goal.pitch = 0.2; emit('overview'); }
+  function overview() { if (PZ.d) { exitPlaza(); emit('leave'); } auto = true; goal.tgt = [0, 30, 0]; goal.dist = 175; goal.pitch = 0.2; emit('overview'); }
 
   // ---------- render ----------
   // 大きさは resize イベントと ResizeObserver のときだけ測る（frame() の中では配置を測らない）
@@ -684,6 +795,7 @@ gl_FragColor=vec4(uBc.rgb*a,a);}`;
     if (auto) sunAz += (cam.yaw + SUN_OFF - sunAz) * (1 - Math.exp(-dt * 1.5));
     { const hl = Math.hypot(TH.L[0], TH.L[2]) || 1; TH.L[0] = -Math.sin(sunAz) * hl; TH.L[2] = -Math.cos(sunAz) * hl;
       const ll = Math.hypot(TH.L[0], TH.L[1], TH.L[2]) || 1; LN[0] = TH.L[0] / ll; LN[1] = TH.L[1] / ll; LN[2] = TH.L[2] / ll; }
+    if (PZ.d) plazaStep(t, dt);
     const k = 1 - Math.exp(-dt * 3.2);
     cam.yaw += (goal.yaw - cam.yaw) * k; cam.pitch += (goal.pitch - cam.pitch) * k; cam.dist += (goal.dist - cam.dist) * k;
     for (let i = 0; i < 3; i++) cam.tgt[i] += (goal.tgt[i] - cam.tgt[i]) * k;
@@ -706,7 +818,7 @@ gl_FragColor=vec4(uBc.rgb*a,a);}`;
       if (s.axis) s.o.r[1] = t * s.sp;
       if (s.orbit) { const { R, tilt, sp, ph } = s.orbit, a = t * sp + ph; T3a[0] = tilt[0]; T3a[1] = t * (sp / 3); T3a[2] = tilt[2]; M4.composeTo(TM, ORB_C, ONE3, T3a); M4.xfTo(T4, TM, Math.cos(a) * R, 0, Math.sin(a) * R); s.o.p[0] = T4[0]; s.o.p[1] = T4[1]; s.o.p[2] = T4[2]; }
     }
-    if (me) me.p[1] = 9 + Math.sin(t * 1.1) * 0.6;
+    if (me && !PZ.d) me.p[1] = 9 + Math.sin(t * 1.1) * 0.6;
     { // 真ん中の上空をくるくる回って泳ぎ続ける：進む向きに頭を向け、曲がる内側へ少し傾き、上下に波打つ
       const a0 = t * 0.11, R0 = 27 + Math.sin(t * 0.23) * 4, t1 = t + 0.4, a1 = t1 * 0.11, R1 = 27 + Math.sin(t1 * 0.23) * 4;
       const x0 = Math.cos(a0) * R0, y0 = 60 + Math.sin(t * 0.42) * 4.5, z0 = Math.sin(a0) * R0;
@@ -755,7 +867,7 @@ gl_FragColor=vec4(uBc.rgb*a,a);}`;
       gl.uniform3f(p.u.uR, srx, 0, srz); gl.uniform3f(p.u.uU, sux, 0, suz);
       const blob = (x, z, h, s, a) => { const cx = x - L[0] / ly * h * 0.5, cz = z - L[2] / ly * h * 0.5; gl.uniform3f(p.u.uC, cx - sux * s * 0.5, 0.06, cz - suz * s * 0.5); gl.uniform2f(p.u.uS, s * st, s); gl.uniform1f(p.u.uA, a); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); draws++; };
       for (const s of shadows) { const c = s.follow ? s.follow.p : s.grp ? s.grp.cur : s.p, h = s.follow ? s.follow.p[1] : s.grp ? s.grp.cur[1] : s.h || 0; blob(c[0], c[2], h, s.s, s.a * sa); }
-      for (const f of flames) if (f.av) blob(f.p[0], f.p[2], Math.min(f.p[1], 12), 3.2, 0.12);
+      for (const f of flames) if (f.av && !f.hide && !f.pz && !(f.me && PZ.d)) blob(f.p[0], f.p[2], Math.min(f.p[1], 12), 3.2, 0.12);
     }
     // opaque meshes
     gl.disable(gl.BLEND); gl.depthMask(true);
@@ -769,6 +881,18 @@ gl_FragColor=vec4(uBc.rgb*a,a);}`;
       gl.enableVertexAttribArray(p.a.aP); gl.vertexAttribPointer(p.a.aP, 3, gl.FLOAT, false, 28, 0); gl.enableVertexAttribArray(p.a.aC); gl.vertexAttribPointer(p.a.aC, 4, gl.FLOAT, false, 28, 12);
       gl.uniformMatrix4fv(p.u.uVP, false, VP); gl.uniform3fv(p.u.uOff, nd.cur); gl.uniform1f(p.u.uTime, t); gl.uniform3fv(p.u.uCam, camPos); gl.uniform3fv(p.u.uSky, TH.skyc); gl.uniform2f(p.u.uFg, TH.fogN, TH.fd); atmU(p);
       gl.drawArrays(gl.TRIANGLES, 0, grassN); draws++; gl.disableVertexAttribArray(p.a.aC); } }
+    // 広場の中：足もとの影（島の上面に置く）と、タップした場所の小さな光
+    if (PZ.d) {
+      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+      p = P.shadow; gl.useProgram(p.p); bindQuad(p); gl.uniformMatrix4fv(p.u.uVP, false, VP); gl.uniform3fv(p.u.uCol, TH.shc); gl.uniform3f(p.u.uR, 1, 0, 0); gl.uniform3f(p.u.uU, 0, 0, 1);
+      const ys = PZ.d.cur[1] + PZ.y + 0.04;
+      gl.uniform3f(p.u.uC, me.p[0], ys, me.p[2] - 0.9); gl.uniform2f(p.u.uS, 1.8, 1.8); gl.uniform1f(p.u.uA, 0.45); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); draws++;
+      for (const pp of PZ.ppl) { if (!pp.act) continue; const f = pp.f; gl.uniform3f(p.u.uC, f.p[0], ys, f.p[2] - 0.75); gl.uniform2f(p.u.uS, 1.5, 1.5); gl.uniform1f(p.u.uA, 0.4 * f.a); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); draws++; }
+      const mt = t - PZ.mk.t0;
+      if (mt < 1.2) { p = P.glow; gl.useProgram(p.p); bindQuad(p); gl.blendFunc(gl.ONE, gl.ONE); gl.uniformMatrix4fv(p.u.uVP, false, VP); gl.uniform3f(p.u.uR, 1, 0, 0); gl.uniform3f(p.u.uU, 0, 0, 1);
+        const ms = 1.2 + mt * 1.6; gl.uniform3f(p.u.uC, PZ.d.cur[0] + PZ.mk.x, ys + 0.02, PZ.d.cur[2] + PZ.mk.z - ms / 2); gl.uniform2f(p.u.uS, ms, ms); gl.uniform3f(p.u.uCol, 1, 0.82, 0.48); gl.uniform1f(p.u.uA, 0.8 * (1 - mt / 1.2)); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); draws++; }
+      gl.disable(gl.BLEND); gl.depthMask(true);
+    }
     // clouds (premultiplied, sorted far to near, no depth write)
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
     { p = P.cloud; gl.useProgram(p.p); bindQuad(p); gl.uniformMatrix4fv(p.u.uVP, false, VP); gl.uniform3fv(p.u.uR, rightH); gl.uniform3f(p.u.uU, 0, 1, 0); atmU(p);
@@ -810,6 +934,7 @@ gl_FragColor=vec4(uBc.rgb*a,a);}`;
     flames.sort(byFar);
     let cur = p;
     for (const f of flames) {
+      if (f.hide) continue;
       const y = f.p[1] + (f.bob !== undefined && !f.me ? Math.sin(t * 1.4 + f.bob) * 0.7 : 0); f.cy = y;
       const sp = f.av && SPR[f.col];
       const want = sp ? P.spr : P.flame;
@@ -836,10 +961,11 @@ gl_FragColor=vec4(uBc.rgb*a,a);}`;
       gl.disableVertexAttribArray(p.a.aC); }
     p = P.aura; gl.useProgram(p.p); gl.bindBuffer(gl.ARRAY_BUFFER, auraBuf);
     gl.enableVertexAttribArray(p.a.aP); gl.vertexAttribPointer(p.a.aP, 3, gl.FLOAT, false, 28, 0); gl.enableVertexAttribArray(p.a.aC); gl.vertexAttribPointer(p.a.aC, 4, gl.FLOAT, false, 28, 12);
-    gl.uniformMatrix4fv(p.u.uVP, false, VP); gl.uniform3fv(p.u.uOff, whale.p); gl.uniform1f(p.u.uTime, t); gl.uniform1f(p.u.uPx, H * DPR * (theme === 'night' ? 1.1 : 0.6));
+    gl.uniformMatrix4fv(p.u.uVP, false, VP); gl.uniform3fv(p.u.uOff, whale.p); gl.uniform1f(p.u.uTime, t); gl.uniform1f(p.u.uMk, 0); gl.uniform4f(p.u.uMe, 0, 0, 0, 1); gl.uniform1f(p.u.uPx, H * DPR * (theme === 'night' ? 1.1 : 0.6));
     gl.drawArrays(gl.POINTS, 0, theme === 'night' ? auraN : Math.min(auraN, 36)); // 昼・夕方はキラキラを控えめに gl.disableVertexAttribArray(p.a.aC);
     { const nd = NAT; if (nd && ffN) { gl.bindBuffer(gl.ARRAY_BUFFER, ffBuf); gl.enableVertexAttribArray(p.a.aP); gl.vertexAttribPointer(p.a.aP, 3, gl.FLOAT, false, 28, 0); gl.enableVertexAttribArray(p.a.aC); gl.vertexAttribPointer(p.a.aC, 4, gl.FLOAT, false, 28, 12);
-      gl.uniform3fv(p.u.uOff, nd.cur); gl.uniform1f(p.u.uTime, t * 0.35); gl.uniform1f(p.u.uPx, H * DPR * 0.55); gl.drawArrays(gl.POINTS, 0, ffN); gl.disableVertexAttribArray(p.a.aC); } }
+      gl.uniform3fv(p.u.uOff, nd.cur); gl.uniform1f(p.u.uTime, t * 0.35);
+      if (PZ.d === nd) { gl.uniform1f(p.u.uMk, 1); gl.uniform4f(p.u.uMe, me.p[0], me.p[1] + 1.2, me.p[2], PZ.ffR); } gl.uniform1f(p.u.uPx, H * DPR * 0.55); gl.drawArrays(gl.POINTS, 0, ffN); gl.disableVertexAttribArray(p.a.aC); } }
     gl.depthMask(true);
     updateLabels();
   }
@@ -874,7 +1000,7 @@ gl_FragColor=vec4(uBc.rgb*a,a);}`;
     for (let i = 0; i < LA.length; i++) LA[i].show = i < nShow || LA[i].f.me;
     for (const l of LB) {
       let ok;
-      if (l.kind === 'd') { const c = l.d.cur; ok = projTo(c[0], c[1] + l.off, c[2]); } else ok = l.show && projTo(l.f.p[0], (l.f.cy || l.f.p[1]) + l.f.h + 0.6, l.f.p[2]);
+      if (PZ.d) ok = false; else if (l.kind === 'd') { const c = l.d.cur; ok = projTo(c[0], c[1] + l.off, c[2]); } else ok = l.show && projTo(l.f.p[0], (l.f.cy || l.f.p[1]) + l.f.h + 0.6, l.f.p[2]);
       const st = l.e.style;
       // 前回書いた値を覚えておき、変わったときだけ書く（位置0.25px・縮尺0.01・重なり順10・濃さ0.02 で丸める）
       if (!ok || PJ[0] < -80 || PJ[0] > W + 80 || PJ[1] < -40 || PJ[1] > H + 40) { if (l.op !== 0) { st.opacity = 0; l.op = 0; } if (l.pe !== 0) { st.pointerEvents = 'none'; l.pe = 0; } continue; }
@@ -886,6 +1012,7 @@ gl_FragColor=vec4(uBc.rgb*a,a);}`;
       if (x !== l.x || y !== l.y || sc !== l.sc) { st.transform = `translate3d(${x}px,${y}px,0) translate(-50%,-100%) scale(${sc})`; l.x = x; l.y = y; l.sc = sc; }
       if (z !== l.z) { st.zIndex = z; l.z = z; }
     }
+    if (PZ.meB) { placeBubble(PZ.meB, me); for (const pp of PZ.ppl) if (pp.b) placeBubble(pp.b, pp.f); }
   }
 
   // ---------- avatar sprite textures ----------
@@ -934,5 +1061,5 @@ gl_FragColor=vec4(uBc.rgb*a,a);}`;
   function intro() { cam.dist = 460; cam.pitch = 1.15; cam.yaw = goal.yaw - 1.2; cam.tgt = [0, 40, 0]; overview(); }
   function setMe(o) { if (!me) return; if (o.color) { me.col = o.color; setMeSprite(o.color); } if (o.status) { me.label = o.status; const l = LB.find(x => x.f === me); if (l) l.e.textContent = o.status; } }
   function setCounts(map) { DISTRICTS.forEach(d => { d.count = map[d.id] || d.count; }); if (labels) makeLabels(); }
-  G.World = { init, start, stop, intro, flyTo, overview, focusWhale: () => focus(whale.p, 78, 0.18), focus, setTheme, setMe, setCounts, DISTRICTS, on: (e, f) => (listeners[e] = listeners[e] || []).push(f), get ok() { return !!gl; }, get fps() { return 1 / dtAvg; }, get __n() { return draws; }, get __objs() { return objs.length; }, get __sun() { const q = TH && VP && project(V3.add(camPos, V3.mul(V3.norm(TH.L), 1000))); return { x: q ? +(q[0] / W).toFixed(3) : null, y: q ? +(q[1] / H).toFixed(3) : null, auto }; }, get __planets() { return skyObjs.filter(o => o.ball).map(o => { const q = VP && project(o.p); return q ? { x: +(q[0] / W).toFixed(3), y: +(q[1] / H).toFixed(3), r: +(o.s[0] / q[2] / Math.tan((W < H ? 1.15 : 0.85) / 2) * H / 2).toFixed(1), on: TH.sky0 >= 0.03 && q[0] > 0 && q[0] < W && q[1] > 0 && q[1] < H } : { x: null, y: null, r: 0, on: false }; }); }, get __flock() { return flock ? { state: 'flying', u: +((curT - flock.t0) / flock.dur).toFixed(3), dir: flock.dir } : { state: 'resting', next: +flockNext.toFixed(1) }; } };
+  G.World = { init, start, stop, intro, flyTo, overview, enter, leave, say, get plaza() { return PZ.d ? PZ.d.id : null; }, focusWhale: () => focus(whale.p, 78, 0.18), focus, setTheme, setMe, setCounts, DISTRICTS, on: (e, f) => (listeners[e] = listeners[e] || []).push(f), get ok() { return !!gl; }, get fps() { return 1 / dtAvg; }, get __n() { return draws; }, get __objs() { return objs.length; }, get __sun() { const q = TH && VP && project(V3.add(camPos, V3.mul(V3.norm(TH.L), 1000))); return { x: q ? +(q[0] / W).toFixed(3) : null, y: q ? +(q[1] / H).toFixed(3) : null, auto }; }, get __planets() { return skyObjs.filter(o => o.ball).map(o => { const q = VP && project(o.p); return q ? { x: +(q[0] / W).toFixed(3), y: +(q[1] / H).toFixed(3), r: +(o.s[0] / q[2] / Math.tan((W < H ? 1.15 : 0.85) / 2) * H / 2).toFixed(1), on: TH.sky0 >= 0.03 && q[0] > 0 && q[0] < W && q[1] > 0 && q[1] < H } : { x: null, y: null, r: 0, on: false }; }); }, get __plaza() { if (!PZ.d) return null; return { id: PZ.d.id, me: [+PZ.me[0].toFixed(2), +PZ.me[2].toFixed(2)], to: [+PZ.to[0].toFixed(2), +PZ.to[2].toFixed(2)], n: PZ.ppl.filter(q => q.act).length, names: PZ.ppl.filter(q => q.act).map(q => q.name), cols: PZ.ppl.filter(q => q.act).map(q => q.f.col), bubbles: PZ.ppl.filter(q => q.b && q.b.on).length + (PZ.meB && PZ.meB.on ? 1 : 0), meSay: PZ.meB && PZ.meB.on ? PZ.meB.t.textContent : '', ff: PZ.ffN, ffR: +PZ.ffR.toFixed(2), r: [PZ.r0, PZ.r1], cam: +cam.dist.toFixed(1) }; }, get __flock() { return flock ? { state: 'flying', u: +((curT - flock.t0) / flock.dur).toFixed(3), dir: flock.dir } : { state: 'resting', next: +flockNext.toFixed(1) }; } };
 })(window);

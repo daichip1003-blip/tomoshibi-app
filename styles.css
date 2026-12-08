@@ -733,6 +733,159 @@ html[data-tone=day] .disk-l{background:var(--milk);color:var(--plumInk);border-c
 #world[data-theme=day] .w-title,#world[data-theme=day] .w-hint{background:var(--milk) padding-box,var(--milkE) border-box;border:1px solid transparent;box-shadow:var(--soft);color:var(--plumInk)}
 #world[data-theme=day] .w-title small{color:#A8741A}
 
+/* =====================================================================
+   第9弾：デザインの整理（AI感を抜く）2026-12
+   見分けのルール（押せる物と押せない物）
+   ・押せる物＝丸いピル／丸。主ボタンはプラムのピル、サブは白い丸・白いピル。押すと 2px 沈む（transform だけ）。
+     選ぶチップは細い線のピル、選んだら白く塗る。
+   ・押せない物＝ピルの形を使わない。
+     吹き出し＝紙の角丸四角（角丸10〜12px）＋下のしっぽ、細い線の縁、薄い影。自分は金の紙、他の人は白っぽい紙（夜は少しくすむ）。
+     名札・ラベル＝枠なしの文字＋細い下線、またはごく薄い地（角丸3〜4px）。
+     面（カード・一覧）＝角丸18px、平らな色の面＋細い線。
+   ・光が回る枠・光る玉・ぼかした光の円・グラデーション文字・意味のない粒は使わない。上質さは文字組みと余白、細い線、紙の質感で。
+   ※ ワールドの中（#world、.wd など）はここでは触らない。
+   ===================================================================== */
+:root{
+  --paper:#F4EFE4;--paperN:#DAD4C7;--paperInk:#28223E;--paperGold:#F2D48F;--paperGoldInk:#3A2706;
+  --hair:rgba(30,22,50,.2);--surf:#141936;--lineS:rgba(232,240,255,.08);--lineS2:rgba(232,240,255,.15);--rc:18px;
+  --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 .1 0 0 0 -.03'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --bgmesh:var(--grain),linear-gradient(180deg,#0C1330 0%,#111434 58%,#17122E 100%);
+}
+.ripple{display:none}
+#splash h1{filter:none}#splash h1 span{background:none;color:#FFE3A6;-webkit-background-clip:border-box;background-clip:border-box}
+#splash .sp-f::before{opacity:.55}
+
+/* ---- 押せる物：沈むだけ（影は動かさない） ---- */
+.btn{transition:transform .12s var(--ez)}
+.btn:active{transform:translateY(2px) scale(.985)}
+.btn:disabled{filter:none;opacity:.45}
+.page .round:not(.gold):not(.end),#statusScr .round,#create .round{color:var(--plum);background:#F3F1F8;border:0;box-shadow:0 8px 16px -10px rgba(0,0,0,.7);transition:transform .12s var(--ez)}
+.page .round svg.ic,#statusScr .round svg.ic,#create .round svg.ic{stroke-width:1.9}
+.page .round.gold{color:#FFE3A6;background:linear-gradient(180deg,#4E3F86,#2E2150);border:0;box-shadow:0 8px 16px -10px rgba(0,0,0,.7);transition:transform .12s var(--ez)}
+.page .round:active,#statusScr .round:active,#create .round:active,#home .round.glass:active{transform:translateY(2px) scale(.96)}
+.page .round:active,#statusScr .round:active,#create .round:active{box-shadow:0 8px 16px -10px rgba(0,0,0,.7)}
+.chip{background:rgba(255,255,255,.03);border:1px solid var(--lineS2);box-shadow:none;color:var(--ink2);font-family:"Zen Maru Gothic","M PLUS Rounded 1c",sans-serif;font-weight:700;letter-spacing:.04em;transition:transform .12s var(--ez)}
+.chip:active{transform:translateY(1px) scale(.97);box-shadow:none}
+.chip.on{background:#F3F1F8;border-color:#F3F1F8;color:var(--plumInk);box-shadow:none}
+.seg{background:rgba(255,255,255,.04)!important;border:1px solid var(--lineS)!important;border-radius:var(--rc);box-shadow:none}
+.seg .ind{background:#F3F1F8;box-shadow:none;border-radius:999px}
+
+/* 入力欄：ボタンと違う四角（角丸14px）、沈んだ面 */
+.field,.search{border-radius:14px;background:rgba(4,6,22,.55);border:1px solid var(--lineS2);box-shadow:none}
+.field:focus-within{background:rgba(4,6,22,.6);border-color:rgba(255,210,122,.55);box-shadow:none}
+.field input{font-family:"Zen Maru Gothic",sans-serif}
+
+/* ---- 面（カード・一覧）：平らな色＋細い線。光る縁・光の玉・ツヤはなし ---- */
+.list,.note,.swatches,.odai-log,.rc,.wcard,.stamp,.bubbles{border:1px solid var(--lineS)!important;background:var(--surf);box-shadow:none;border-radius:var(--rc)}
+.rc::before,.rc::after,.wcard::before,.wcard::after{display:none}
+.rc,.wcard,.stamp{transition:transform .12s var(--ez)}
+.rc:active,.wcard:active,.stamp:active{transform:translateY(2px) scale(.985);box-shadow:none}
+button.li{transition:background-color .15s}button.li:active{background:rgba(255,255,255,.04)}
+button.li::after{content:"";flex:none;margin:0 4px 0 auto;width:7px;height:7px;border-top:1.5px solid var(--sub);border-right:1.5px solid var(--sub);transform:rotate(45deg)}
+.label{font-family:"Zen Maru Gothic",sans-serif;font-weight:700;color:#8F98C4;letter-spacing:.16em}
+.label::after{background:var(--lineS)}
+.sheet{background:var(--grain),#161A3A;box-shadow:0 -1px 0 var(--lineS2),0 -20px 50px rgba(0,0,0,.5)}
+.prog{height:4px;border-radius:2px;background:rgba(255,255,255,.12);box-shadow:none}
+.prog i{border-radius:2px;background:var(--gold);box-shadow:none}
+
+/* 丸い印（広場・マイページ・ウォッチ）：光る玉 → 薄い色の丸に細い線の絵 */
+.page .gorb,.page .rm-ic{background:#1E2448;background:color-mix(in srgb,var(--c) 16%,#141936);color:var(--c);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 38%,transparent)}
+.page .gorb svg,.page .rm-ic svg{filter:none;stroke-width:1.8}
+.rc small::before{box-shadow:none}
+
+/* ---- 名札・ラベル：枠なしの文字（＋細い下線） ---- */
+.tagl{display:inline-flex;align-items:center;gap:5px;padding:0 1px 2px;font-size:11px;font-weight:700;letter-spacing:.06em;color:var(--ink2);border-bottom:1px solid var(--lineS2)}
+.tagl svg.ic{width:13px;height:13px;stroke-width:1.8;color:var(--gold)}
+.tagl.plan{margin-left:auto;flex:none;color:var(--sub);border-bottom-style:dashed}
+.live{animation:none;box-shadow:none}
+.sys{border-radius:4px;border:0!important;background:rgba(255,255,255,.05)!important;padding:4px 10px}
+
+/* ---- 吹き出し：紙の角丸四角＋しっぽ ---- */
+.st-bub{border-radius:12px;padding:10px 16px;background:var(--paperGold);color:var(--paperGoldInk);border:1px solid rgba(120,80,10,.28);font-family:"Zen Maru Gothic",sans-serif;font-size:15px;font-weight:700;letter-spacing:.04em;
+  box-shadow:0 1px 0 rgba(0,0,0,.12),0 10px 20px -14px rgba(0,0,0,.8);margin-bottom:16px}
+.st-bub::after{content:"";position:absolute;left:50%;bottom:-6px;width:10px;height:10px;margin-left:-6px;background:var(--paperGold);border-right:1px solid rgba(120,80,10,.28);border-bottom:1px solid rgba(120,80,10,.28);transform:rotate(45deg)}
+.obub{position:relative;border-radius:12px;background:var(--paperN);color:var(--paperInk);border:1px solid var(--hair);box-shadow:0 8px 16px -12px rgba(0,0,0,.8);font-family:"Zen Maru Gothic",sans-serif;font-weight:700}
+.obub small{color:#8A5A0C}
+.fxt{border-radius:10px;background:var(--paperGold);color:var(--paperGoldInk);border:1px solid rgba(120,80,10,.28);box-shadow:0 8px 16px -12px rgba(0,0,0,.8);padding:5px 10px;font-size:12px;font-family:"Zen Maru Gothic",sans-serif}
+.msg .bb{border-radius:12px 12px 12px 3px;background:var(--paperN)!important;color:var(--paperInk);border:1px solid var(--hair)!important;box-shadow:0 8px 16px -14px rgba(0,0,0,.8);font-family:"Zen Maru Gothic",sans-serif}
+.msg.mine .bb{border-radius:12px 12px 3px 12px;background:var(--paperGold)!important;color:var(--paperGoldInk);border-color:rgba(120,80,10,.28)!important;box-shadow:0 8px 16px -14px rgba(0,0,0,.8)}
+.msg .orig{color:#6A6380;border-top-color:var(--hair)}
+.typing i{background:#8A8399}
+
+/* 地図の吹き出し（.mk 本体には position / transform を付けない。Mapbox が置き場所に使う） */
+.mk-b{max-width:144px;overflow:visible;padding:5px 9px 6px;margin-bottom:7px;border-radius:10px;background:var(--paperN);color:var(--paperInk);border:1px solid var(--hair);
+  font-family:"Zen Maru Gothic",sans-serif;font-size:11px;font-weight:700;letter-spacing:.03em;line-height:1.3;box-shadow:0 1px 0 rgba(0,0,0,.18),0 6px 12px -8px rgba(0,0,0,.7)}
+.mk-t{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mk-b::after{left:50%;bottom:-5px;width:8px;height:8px;margin-left:-5px;background:var(--paperN);border-right:1px solid var(--hair);border-bottom:1px solid var(--hair);transform:rotate(45deg)}
+.mk.me .mk-b{max-width:176px;padding:6px 11px 7px;font-size:12px;background:var(--paperGold);color:var(--paperGoldInk);border:1px solid rgba(120,80,10,.3);box-shadow:0 1px 0 rgba(0,0,0,.2),0 8px 14px -8px rgba(0,0,0,.7)}
+.mk.me .mk-b::after{background:var(--paperGold);border-right:1px solid rgba(120,80,10,.3);border-bottom:1px solid rgba(120,80,10,.3)}
+html[data-tone=day] .mk:not(.me) .mk-b,html[data-tone=day] .mk:not(.me) .mk-b::after{background:var(--paper)}
+.mk::before{opacity:.6}
+html[data-tone=day] .mk::before{opacity:0}
+/* 「約400m」：名札（ごく薄い地＋文字） */
+.disk-l{height:auto;padding:1px 5px 2px;border-radius:3px;border:0;background:rgba(8,10,30,.5);color:#FFE3A6;box-shadow:none;font:700 10px/1.3 "Zen Maru Gothic",sans-serif;letter-spacing:.08em}
+html[data-tone=day] .disk-l{background:rgba(255,255,255,.7);color:var(--plumInk);border:0;box-shadow:none}
+.smk small{border-radius:3px;background:rgba(8,10,30,.5);font-weight:700;padding:1px 5px}
+
+/* ---- ホーム ---- */
+.dial{background:rgba(12,16,42,.8);border:1px solid rgba(255,255,255,.14);box-shadow:0 18px 32px -18px rgba(0,0,0,.8)}
+.dial::before{inset:18px;background:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.05)}
+.dial .trk{stroke:rgba(255,255,255,.08);stroke-width:4}
+.dial .arc{stroke:#E6C27C;stroke-width:4;filter:none}
+.dial .dot{fill:#FFF0CC;filter:none;r:4px}
+.dial .t b{background:none;-webkit-background-clip:border-box;background-clip:border-box;color:#FFE0A0;filter:none;font-weight:800}
+.dial .colon{color:#E6C27C}
+.dial small{font-family:"Zen Maru Gothic",sans-serif;font-weight:700;color:#C9D0EE;letter-spacing:.14em}
+.near-pill{height:auto;padding:0 1px 3px;border-radius:0;background:none;border:0;border-bottom:1px solid rgba(255,210,122,.4);box-shadow:none;font-family:"Zen Maru Gothic",sans-serif;font-weight:700;letter-spacing:.08em;text-shadow:0 1px 3px rgba(4,6,20,.9),0 0 10px rgba(4,6,20,.7)}
+html[data-tone=day] .near-pill{color:var(--plumInk);border-bottom-color:rgba(46,33,80,.35);text-shadow:0 0 3px rgba(255,255,255,.95),0 0 10px rgba(255,255,255,.8)}
+.near-pill .live{width:5px;height:5px}
+.orb.fire .oc::before{display:none}
+.od-dot::after{display:none}
+#toast{border-radius:12px;background:#1A1D42;border:1px solid var(--lineS2);box-shadow:0 14px 30px -14px rgba(0,0,0,.8);backdrop-filter:none;-webkit-backdrop-filter:none;font-family:"Zen Maru Gothic",sans-serif;font-weight:700}
+#toast .tav{border-radius:8px}
+.pts-pop{-webkit-text-stroke:0;color:#FFE3A6;text-shadow:0 2px 0 rgba(0,0,0,.35);font-size:40px}
+
+/* ---- 選んでいる物：回る光をやめ、落ち着いた線 ---- */
+.sb.on::after,.sw.on i::after,.odai.on::after{content:none}
+.sb{border-radius:10px}.sb.on{box-shadow:0 0 0 2px #F3F1F8,0 8px 18px rgba(0,0,0,.4)}
+.sw i{box-shadow:inset 0 0 0 1px rgba(255,255,255,.22);transition:transform .2s var(--ez)}
+.sw.on i{transform:none;box-shadow:0 0 0 2px var(--surf),0 0 0 4px #E6C27C}
+.sw.on{color:#E6C27C}
+.odai{border-radius:var(--rc)}
+.odai.on{box-shadow:var(--soft),inset 0 0 0 2px var(--plum)}
+
+/* ---- 広場の一覧 ---- */
+.hero-room{border-radius:var(--rc);background:var(--grain),linear-gradient(165deg,#251F5C 0%,#1A1846 100%);border:1px solid var(--lineS2);box-shadow:none}
+.hero-room .tag{height:auto;padding:0 1px 2px;border-radius:0;background:none;border:0;border-bottom:1px solid rgba(255,210,122,.35);color:var(--gold2);font-weight:700;letter-spacing:.1em}
+.hero-room h3{font-family:"Zen Maru Gothic",sans-serif;letter-spacing:.06em}
+.hero-room p{color:var(--ink2);opacity:1}
+.hero-room .bubs span{position:relative;border-radius:10px;padding:7px 11px;background:var(--paperN);color:var(--paperInk);border:1px solid var(--hair);box-shadow:0 8px 16px -12px rgba(0,0,0,.8);font-weight:700}
+.hero-room .bubs span::after{content:"";position:absolute;right:14px;bottom:-5px;width:8px;height:8px;background:inherit;border-right:1px solid var(--hair);border-bottom:1px solid var(--hair);transform:rotate(45deg)}
+.hero-room .bubs span:nth-child(2){background:var(--paperGold);color:var(--paperGoldInk)}
+.rc b{font-family:"Zen Maru Gothic",sans-serif;letter-spacing:.04em}
+.rc .live-tag{background:none;box-shadow:none;padding:0;color:#FF9DB8;letter-spacing:.18em;display:inline-flex;align-items:center;gap:5px}
+.rc .live-tag::before{content:"";width:6px;height:6px;border-radius:50%;background:#FF7FA2}
+.rc .langs{gap:6px}.rc .langs i{background:none;border:0;padding:0;color:var(--sub);letter-spacing:.06em}
+
+/* ---- マイページ ---- */
+.idcard{border-radius:20px;background:var(--grain),linear-gradient(180deg,#1F1B48 0%,#161538 100%);border:1px solid rgba(255,210,122,.26);box-shadow:0 20px 36px -24px rgba(0,0,0,.9)}
+.idcard::before{display:none}
+.idcard .top{padding-bottom:12px;border-bottom:1px solid rgba(255,210,122,.16);color:#E6C27C;letter-spacing:.3em;opacity:1}
+.idcard .top .tagl{letter-spacing:.06em}
+.idcard .ava{border-radius:14px;background:#0F0E2C;box-shadow:inset 0 0 0 1px var(--lineS2)}
+.idcard h3{font-family:"Zen Maru Gothic",sans-serif;letter-spacing:.08em}
+.idcard .num{color:var(--ink2);opacity:1}
+.bubbles{height:auto;overflow:visible;padding:20px 8px 14px}
+.rec{display:grid;grid-template-columns:repeat(3,1fr)}
+.rec>div{display:flex;flex-direction:column;align-items:center;gap:6px;border-left:1px solid var(--lineS)}.rec>div:first-child{border-left:0}
+.rec b{font-family:"M PLUS Rounded 1c",sans-serif;font-size:30px;font-weight:800;line-height:1;color:var(--silver);font-variant-numeric:tabular-nums}
+.rec .pt b{color:#FFE0A0}
+.rec small{font-size:11px;font-weight:700;color:var(--sub);letter-spacing:.1em}
+.rec-n{display:flex;align-items:center;justify-content:center;gap:7px;margin:16px 12px 0;padding-top:12px;border-top:1px solid var(--lineS);font-size:12px;font-weight:700;color:var(--sub);letter-spacing:.08em}
+.rec-n i{width:6px;height:6px;border-radius:50%;background:var(--sub)}
+.rec-n.on{color:var(--ink2)}.rec-n.on i{background:var(--gold)}
+.li b{font-family:"Zen Maru Gothic",sans-serif;font-weight:700;letter-spacing:.04em}
+
 /* 5周目【A】ワールドを軽く：動く名札（.wl-d）は毎フレーム動くのでぼかしをやめ、背景を濃くする。
    動かないカード・パネル・ピルのぼかしは残し、ワールドの中だけ弱める（重さはぼかしの半径に比例） */
 #wlb .wl-d{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(14,18,48,.84)}

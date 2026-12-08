@@ -185,7 +185,7 @@ if(uEarth>0.5){earth=1.0;vec3 q=vLp*vec3(3.0,1.5,3.0);float n=fb3(q*1.7+3.0);flo
  float cw=smoothstep(0.58,0.8,n3(q*2.2+vec3(uTime*0.03,0.0,0.0))*0.6+n3(q*5.1)*0.4);base=mix(base,${GL('#E9ECEF')},cw*0.75);r=mix(r,0.9,cw);
  float belly=smoothstep(0.1,0.26,vLp.x)*uBelly;float gr=0.5+0.5*sin(vLp.z*70.0);base=mix(base,mix(${GL('#AEB8C4')},${GL('#7C8794')},gr*0.55),belly);r=mix(r,0.6,belly);
  float nk=1.0-smoothstep(0.3,0.9,uAtm.x);
- vec3 cq=floor(q*24.0);vec3 fq=fract(q*24.0)-0.5;float cl=step(0.8,h31(cq))*land*(1.0-cw)*(1.0-belly)*(1.0-smoothstep(0.1,0.22,length(fq)));em+=vec3(1.0,0.62,0.28)*cl*(0.775+0.225*sin(uTime*3.0+h31(cq+7.0)*40.0))*0.9*nk;}
+ vec3 cq=floor(q*14.0);vec3 fq=fract(q*14.0)-0.5;float cl=step(0.8,h31(cq))*land*(1.0-cw)*(1.0-belly)*(1.0-smoothstep(0.1,0.22,length(fq)));em+=vec3(1.0,0.62,0.28)*cl*(0.775+0.225*sin(uTime*3.0+h31(cq+7.0)*40.0))*0.9*nk;}
 else if(uMatP.w>2.5){ // old stone (ruin pillars)
  h=fbL(vLp*vec3(3.0,12.0,3.0)+uSeed,pxL*12.0);float st=mix(0.5+0.5*sin(vLp.y*30.0+h*6.0),0.5,smoothstep(0.1,0.3,pxL*30.0));
  base=mix(${GL('#8E8678')},${GL('#BDB4A4')},h)*mix(0.85,1.05,st);

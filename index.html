@@ -45,6 +45,7 @@
     <div class="col"><button class="round sm glass" id="stampBtn" aria-label="スタンプ"><i data-ic="sticker"></i></button><button class="round sm glass" id="watchBtn" aria-label="ウォッチ"><i data-ic="play"></i></button></div>
     <div class="col"><button class="round sm glass dim" id="dimBtn" aria-label="2Dと3Dの切り替え">2D</button><button class="round sm glass" id="locBtn" aria-label="現在地"><i data-ic="target"></i></button></div>
   </div>
+  <button class="odai-pill" id="odaiPill"><i class="od-dot"><i data-ic="moon"></i></i><span>今夜のお題</span><b id="odaiQ"></b></button>
   <nav class="dock tabs">
     <button class="tab" id="goWorld"><i data-ic="globe"></i><span>ワールド</span></button>
     <button class="tab" id="goRooms"><i data-ic="users"></i><span>広場</span></button>
@@ -126,6 +127,7 @@
     <div class="idcard" id="idcard"></div>
     <div class="label">あなたの灯の記録</div>
     <div class="bubbles" id="meBub"></div>
+    <div class="label">夜のことば<span class="lbl-r" id="meOdaiN"></span></div><div class="odai-log" id="meOdai"></div>
     <div class="label">あなたの灯</div>
     <div class="swatches" id="meSw"></div>
     <div class="label">話すことば</div>
@@ -163,6 +165,7 @@
   <div class="st-hero"><div class="st-bub" id="stBub"></div><div id="stFlame" class="float"></div></div>
   <h2 class="st-title">いま、何してる？</h2>
   <p class="cr-sub" style="text-align:center;margin-bottom:14px">一言書くと、あなたの灯が地図とワールドに灯ります</p>
+  <button class="odai" id="stOdai" type="button"></button>
   <label class="field"><input id="stIn" maxlength="20" placeholder="例：夜勤明けのコーヒー" autocomplete="off"><small id="stCt">0/20</small></label>
   <div class="chips" id="stChips" style="margin:14px 0 20px"></div>
   <button class="btn" id="stGo" disabled>灯す</button>

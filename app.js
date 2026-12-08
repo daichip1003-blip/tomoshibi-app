@@ -93,7 +93,7 @@
   // ---------- state ----------
   const KEY = 'tomoshibi.v2';
   const genId = () => 'TMS-' + Array.from({ length: 2 }, () => String(Math.floor(1000 + Math.random() * 9000))).join('-');
-  const defaults = () => ({ tv: 2, onboarded: false, name: '', id: genId(), color: 'tomoshibi', lang: 'ja', status: '', statusAt: 0, points: 0, streak: 0, lastDay: '', lit: 0, joined: ['yofukashi', 'world'], msgs: {}, theme: 'auto', sfx: true, notif: [], created: Date.now(), tr: true, seen: {}, stamps: [] });
+  const defaults = () => ({ tv: 2, onboarded: false, name: '', id: genId(), color: 'tomoshibi', lang: 'ja', status: '', statusAt: 0, points: 0, streak: 0, lastDay: '', lit: 0, joined: ['yofukashi', 'world'], msgs: {}, theme: 'auto', sfx: true, notif: [], created: Date.now(), tr: true, seen: {}, stamps: [], odaiLog: [] });
   let S; try { S = Object.assign(defaults(), JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { S = defaults(); }
   if (S.tv !== 2) { if (S.theme === 'night') S.theme = 'auto'; S.tv = 2; }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
@@ -162,6 +162,7 @@
     document.documentElement.dataset.tone = t;
     if (window.World && World.ok && !worldNature) World.setTheme(phase(), true);
     if (map) styleMap();
+    updOdaiPill();
   }
 
   // streak
@@ -274,32 +275,53 @@
 
   // ---------- status (required) ----------
   let stRequired = false, stHero = null;
-  function openStatus(required) {
+  // 今夜のお題：12時に切り替わる「夜の番号」と、48個を17ずつ進めて決める（2夜続けて同じにならない）
+  const nightNum = (ms = Date.now()) => { const d = new Date(ms - 12 * 3600e3); return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); };
+  const odaiAt = (ms = Date.now()) => { const n = nightNum(ms), N = D.ODAI.length, i = ((n * 17) % N + N) % N, o = D.ODAI[i]; return { n, i, q: o[0], eg: o.slice(1) }; };
+  let odaiOn = false, odaiFix;
+  const odaiNow = () => { if (odaiFix === undefined) return odaiAt(); const o = D.ODAI[odaiFix]; return { n: nightNum(), i: odaiFix, q: o[0], eg: o.slice(1) }; };
+  function renderOdai(i) {
+    if (i !== undefined) odaiFix = i;
+    const o = odaiNow(), done = !!(S.odai && S.odai.n === o.n), b = $('#stOdai');
+    b.innerHTML = `<i class="od-ic">${ic(done ? 'check' : 'moon')}</i><span class="od-t"><small>${done ? '今夜のお題 ・ こたえた夜' : '今夜のお題'}</small><b>${esc(o.q)}</b></span><span class="od-go">${odaiOn ? 'えらび中' : 'こたえる'}</span>`;
+    b.classList.toggle('on', odaiOn);
+  }
+  // 入力欄の下のチップ：お題モードでは答えの例を先に
+  function fillChips() {
+    const o = odaiNow(), ch = $('#stChips'), inp = $('#stIn'); ch.innerHTML = '';
+    (odaiOn ? [...o.eg, ...D.SUGGEST.slice(0, 4)] : D.SUGGEST).forEach(s => { const c = document.createElement('button'); c.className = 'chip'; c.textContent = s; c.onclick = () => { inp.value = s; stUpd(); V(8); }; ch.appendChild(c); });
+    inp.placeholder = odaiOn ? `例：${o.eg[0]}` : '例：夜勤明けのコーヒー';
+    stUpd();
+  }
+  function stUpd() { const inp = $('#stIn'), v = inp.value.trim(); $('#stCt').textContent = inp.value.length + '/20'; $('#stGo').disabled = !v; $('#stBub').textContent = v; $('#stBub').classList.toggle('on', !!v); [...$('#stChips').children].forEach(c => c.classList.toggle('on', c.textContent === v)); }
+  function openStatus(required, opt = {}) {
     stRequired = !!required; $('#statusScr').classList.add('on'); scene($('#statusScr'), tone());
     $('#stClose').style.visibility = stRequired ? 'hidden' : 'visible';
     const f = $('#stFlame'); f.innerHTML = ''; stHero = liveAv(f, S.color, 136, { expr: 'hatena', floor: 0 });
-    const ch = $('#stChips'); ch.innerHTML = ''; D.SUGGEST.forEach(s => { const c = document.createElement('button'); c.className = 'chip'; c.textContent = s; c.onclick = () => { $('#stIn').value = s; upd(); V(8); }; ch.appendChild(c); });
-    const inp = $('#stIn'); inp.value = stRequired ? '' : (S.status || '');
-    const upd = () => { const v = inp.value.trim(); $('#stCt').textContent = inp.value.length + '/20'; $('#stGo').disabled = !v; $('#stBub').textContent = v; $('#stBub').classList.toggle('on', !!v); [...ch.children].forEach(c => c.classList.toggle('on', c.textContent === v)); };
-    inp.oninput = upd; upd();
+    odaiOn = !!opt.odai; odaiFix = undefined; renderOdai();
+    const inp = $('#stIn'); inp.value = stRequired || odaiOn ? '' : (S.status || '');
+    inp.oninput = stUpd; fillChips();
   }
+  $('#stOdai').onclick = () => { odaiOn = !odaiOn; V(8); renderOdai(); fillChips(); if (odaiOn) $('#stIn').focus(); };
   $('#stClose').onclick = () => { if (!stRequired) $('#statusScr').classList.remove('on'); };
   $('#stGo').onclick = async () => {
     const v = $('#stIn').value.trim(); if (!v || $('#stGo').disabled) return;
-    $('#stGo').disabled = true; // 2回押し防止（次に開いたときに upd() で戻る）
+    $('#stGo').disabled = true; // 2回押し防止（次に開いたときに stUpd() で戻る）
     S.status = v; S.statusAt = Date.now(); S.lit++; save(); V([12, 70, 24]); // やさしい「とくん」
     try { stHero && stHero.setExpr && stHero.setExpr('kirakira'); } catch (e) {}
     const r = $('#stFlame').getBoundingClientRect(); kindle(r.left + r.width / 2, r.top + r.height * 0.55); chime();
     await sleep(420); // 輪が広がるのを見せてから閉じる
-    const wasReq = stRequired;
+    const wasReq = stRequired, wasOdai = odaiOn;
+    if (wasOdai) { const o = odaiAt(); S.odai = { n: o.n, a: v }; S.odaiLog = [{ n: o.n, q: o.q, a: v }, ...(S.odaiLog || []).filter(x => x.n !== o.n)].slice(0, 30); S.odaiSeen = o.n; save(); }
     $('#statusScr').classList.remove('on');
     if (wasReq) { await enterHome(); }
     updateMe(); glowMe(); addPts(10);
-    toast('あなたの灯がともりました', S.color);
+    toast(wasOdai ? '今夜のことばで、灯がともりました' : 'あなたの灯がともりました', S.color);
+    if (wasOdai) { odaiOn = false; updOdaiPill(); }
   };
 
   // ---------- home / map ----------
-  let map = null, me = S.loc ? S.loc.slice() : [139.7671, 35.6812], meMarker = null, diskLbl = null, nearMarkers = [], homeReady = false;
+  let map = null, me = S.loc ? S.loc.slice() : [139.7671, 35.6812], meMarker = null, nearMarkers = [], homeReady = false;
   // 位置のぼかし：本当の位置を中心とした直径約400mの円の中のランダムな点に置く（端末の中だけで計算、日ごとに変わる）
   function blur(lng, lat) {
     const today = dayKey(jst());
@@ -315,7 +337,7 @@
     if (homeReady) return; homeReady = true;
     renderMeBits();
     await Promise.race([locate(), sleep(2500)]); tickClock(true); applyTheme();
-    initMap(); startWatchers();
+    initMap(); startWatchers(); setTimeout(updOdaiPill, 1200);
   }
   // 町の名前（ぼかした位置で一度だけ調べる。失敗したら出さない）
   async function placeName() {
@@ -451,7 +473,7 @@
     e.innerHTML = `<div class="mk-b">${esc(status)}</div>`;
     const f = F(color, mine ? 50 : 31); e.appendChild(f);
     const s = document.createElement('i'); s.className = 'mk-s'; e.appendChild(s);
-    if (mine) e.insertAdjacentHTML('beforeend', '<i class="ring"></i><i class="ring r2"></i>');
+    if (mine) e.insertAdjacentHTML('beforeend', '<i class="ring"></i><i class="ring r2"></i><i class="disk-l">約400m</i>');
     return e;
   }
   function placeMarkers() {
@@ -467,9 +489,6 @@
     el.onclick = ev => { ev.stopPropagation(); const now = Date.now(); taps = taps.filter(t => now - t < 900); taps.push(now); if (taps.length >= 3) { taps = []; V([60, 80, 60]); openSheet('sSos'); } else { V(10); el.classList.remove('ping'); void el.offsetWidth; el.classList.add('ping'); } };
     if (Date.now() - litAt < 4000) el.classList.add('lit', 'ping'); // 灯した直後に地図ができた（初回）
     meMarker = new mapboxgl.Marker({ element: el, anchor: 'bottom' }).setLngLat(me).addTo(map);
-    if (diskLbl) diskLbl.remove();
-    const dl = document.createElement('div'); dl.className = 'disk-l'; dl.textContent = '約400m';
-    diskLbl = new mapboxgl.Marker({ element: dl, anchor: 'top' }).setLngLat([me[0], me[1] - 150 / 110540]).addTo(map);
     if (map.getSource && map.getSource('tm-me')) map.getSource('tm-me').setData(meDisk());
     $('#nearTxt').textContent = `近くに ${D.NEARBY.length} の灯`;
     renderStamps();
@@ -499,6 +518,14 @@
   $('#watchBtn').onclick = () => { openWatch('sports'); };
   $('#locBtn').onclick = () => { V(10); map && map.flyTo(Object.assign(VIEW(), { duration: 1400 })); };
   $('#goLight').onclick = () => openStatus(false);
+  // ホームの「今夜のお題」ピル：夜だけ・1晩に1回（開いたら、答えなくてもその夜はもう出さない）
+  function updOdaiPill() {
+    const p = $('#odaiPill'); if (!p) return; const o = odaiAt();
+    const on = homeReady && tone() !== 'day' && S.odaiSeen !== o.n && !(S.odai && S.odai.n === o.n);
+    if (on && p.dataset.n !== String(o.n)) { $('#odaiQ').textContent = o.q; p.dataset.n = o.n; }
+    p.classList.toggle('on', on);
+  }
+  $('#odaiPill').onclick = () => { const o = odaiAt(); S.odaiSeen = o.n; save(); updOdaiPill(); V(8); openStatus(false, { odai: true }); };
   $('#goRooms').onclick = () => { renderRooms(); openPage('rooms'); };
   $('#goWorld').onclick = () => enterWorld();
   $('#worldFromRooms').onclick = () => { closePage(); enterWorld(); };
@@ -820,6 +847,9 @@
 `;
     const lit = S.statusAt && Date.now() - S.statusAt < 6 * 3600e3;
     $('#meBub').innerHTML = `<div class="bub b1"><b>${S.points.toLocaleString()}</b><small>ポイント</small></div><div class="bub b2"><b>${S.streak}</b><small>連続日数</small></div><div class="bub b3"><b>${S.lit}</b><small>灯した</small></div><span class="btag">${lit ? '今夜も灯ってる' : 'まだ灯していない'}</span>`;
+    const OL = S.odaiLog || [];
+    $('#meOdaiN').textContent = OL.length ? `これまで ${OL.length} の夜` : '';
+    $('#meOdai').innerHTML = OL.length ? OL.slice(0, 5).map(x => { const d = new Date(x.n * 864e5); return `<div class="od-row"><span class="od-d">${d.getUTCMonth() + 1}/${d.getUTCDate()}</span><div><small>${esc(x.q)}</small><b>${esc(x.a)}</b></div></div>`; }).join('') : '<p class="od-none">今夜のお題に答えると、ここに夜のことばがたまっていきます。</p>';
     $('#idAva').appendChild(F(S.color, 88, true, { bust: true }));
     const sw = $('#meSw'); sw.innerHTML = '';
     Object.entries(PAL).forEach(([k, q]) => { const b = document.createElement('button'); b.className = 'sw' + (k === S.color ? ' on' : ''); b.style.setProperty('--c', `radial-gradient(circle at 35% 30%, rgb(${q.core.map(x => x * 255 | 0)}), rgb(${q.mid.map(x => x * 255 | 0)}) 55%, rgb(${q.edge.map(x => x * 255 | 0)}))`); b.innerHTML = `<i></i>${q.name}`;
@@ -849,5 +879,5 @@
     else enterHome();
   }, 2500);
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
-  window.__T = { S, enterHome, applyTheme, tone, preset, sunPos, MAPT, VIEW, setTone: t => { toneX = t; lastMapKey = ''; applyTheme(); }, tickClock, startCall, pickStamp, sendStamp: k => sendStamp(k), dropStamp: k => dropStamp(k), openRoom, openWatch, enterWorld, exitWorld, runEvent, renderMe, openPage, openSheet, show, onbRender, goCreate, openStatus, setSlide: i => { si = i; onbRender(); } };
+  window.__T = { S, enterHome, applyTheme, tone, preset, sunPos, MAPT, VIEW, setTone: t => { toneX = t; lastMapKey = ''; applyTheme(); }, tickClock, startCall, pickStamp, sendStamp: k => sendStamp(k), dropStamp: k => dropStamp(k), openRoom, openWatch, enterWorld, exitWorld, runEvent, renderMe, openPage, openSheet, show, onbRender, goCreate, openStatus, nightNum, odaiAt, renderOdai: i => { renderOdai(i); }, updOdaiPill, setSlide: i => { si = i; onbRender(); } };
 })();

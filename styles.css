@@ -532,7 +532,7 @@ h1,h2,h3,.cr-title,.st-title,.onb-txt h2{letter-spacing:.04em;font-feature-setti
 
 /* travelling-light border (selected thing) */
 @property --ga{syntax:"<angle>";inherits:false;initial-value:0deg}
-.sb.on::after,.wd.on::after,.sw.on i::after{content:"";position:absolute;inset:0;border-radius:inherit;padding:2px;pointer-events:none;
+.sb.on::after,.wd.on::after,.sw.on i::after,.odai.on::after{content:"";position:absolute;inset:0;border-radius:inherit;padding:2px;pointer-events:none;
   background:conic-gradient(from var(--ga),rgba(255,231,174,0) 0deg,rgba(255,231,174,0) 200deg,#FFE7AE 290deg,#FFFFFF 320deg,#FFD27A 340deg,rgba(255,231,174,0) 360deg),linear-gradient(rgba(255,210,122,.55),rgba(255,210,122,.55));
   -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);
   animation:ga 2.6s linear infinite;filter:drop-shadow(0 0 6px rgba(255,210,122,.8))}
@@ -611,7 +611,9 @@ h1,h2,h3,.cr-title,.st-title,.onb-txt h2{letter-spacing:.04em;font-feature-setti
 .dock.tabs .orb.fire span{font-size:10px}
 
 /* my 400m disk label */
-.disk-l{font-family:"M PLUS Rounded 1c",sans-serif;font-size:13px;font-weight:900;color:#FFE7AE;text-shadow:0 0 10px rgba(255,190,90,.9),0 1px 2px rgba(0,0,0,.6);pointer-events:none;letter-spacing:.04em}
+.disk-l{position:absolute;left:50%;top:calc(100% + 14px);transform:translateX(-50%);height:20px;padding:0 9px;border-radius:999px;display:flex;align-items:center;font:900 10px/1 "M PLUS Rounded 1c",sans-serif;letter-spacing:.06em;white-space:nowrap;pointer-events:none;
+  background:rgba(12,16,44,.72);color:#FFE7AE;border:1px solid rgba(255,210,122,.35)}
+html[data-tone=day] .disk-l{background:var(--milk);color:var(--plumInk);border-color:rgba(255,255,255,.8);box-shadow:0 6px 14px -8px rgba(20,12,60,.5)}
 .mk-b{border-radius:14px;padding:7px 12px;background:rgba(16,20,52,.82);border:1px solid rgba(255,255,255,.2)}
 .mk-b::after{content:"";position:absolute;left:50%;bottom:-5px;width:9px;height:9px;margin-left:-5px;background:inherit;border-right:1px solid rgba(255,255,255,.2);border-bottom:1px solid rgba(255,255,255,.2);transform:rotate(45deg)}
 .mk-b{overflow:visible}
@@ -678,3 +680,53 @@ h1,h2,h3,.cr-title,.st-title,.onb-txt h2{letter-spacing:.04em;font-feature-setti
 .mk.me.lit::before{animation:litGlow 2s ease-out;background:radial-gradient(closest-side,rgba(255,214,130,.8),rgba(255,180,90,.3) 55%,rgba(255,180,90,0))}
 .mk.me.lit .ring{border-color:#FFE6A8;box-shadow:0 0 10px rgba(255,200,110,.85)}
 @keyframes litGlow{0%{transform:scale(.5);opacity:0}22%{transform:scale(2.6);opacity:1}100%{transform:scale(1);opacity:1}}
+
+/* ===== 第8弾：今夜のお題（2026-12、spec-004） =====
+   ステータス入力の上の白いカード、ホームの1晩1回のピル、マイページの「夜のことば」。光らせず、文字組みと余白で見せる。 */
+.odai{display:flex;align-items:center;gap:12px;width:100%;margin:0 0 14px;padding:12px;border-radius:22px;text-align:left;position:relative;
+  background:var(--milk) padding-box,var(--milkE) border-box;border:1px solid transparent;box-shadow:var(--soft);color:var(--plumInk);transition:transform .15s var(--ez)}
+.odai:active{transform:scale(.985)}
+.od-ic{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;color:#FFD98A;
+  background:radial-gradient(120% 120% at 35% 18%,#5D4C98,#33265E 55%,#221846);box-shadow:inset 0 1px 0 rgba(255,255,255,.25)}
+.od-ic svg.ic{width:18px;height:18px;stroke-width:1.8}
+.od-t{min-width:0;display:flex;flex-direction:column;gap:2px}
+.od-t small{font-size:10.5px;font-weight:900;letter-spacing:.14em;color:#7A6FA6}
+.od-t b{font-family:"Zen Maru Gothic",sans-serif;font-size:15px;font-weight:900;line-height:1.35;font-feature-settings:"palt" 1;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;max-height:2.7em}
+.od-go{margin-left:auto;flex:none;font-size:12px;font-weight:900;color:var(--plum);padding:6px 11px;border-radius:999px;background:rgba(46,33,80,.07)}
+.odai.on .od-go{background:#fff;color:var(--plum);box-shadow:0 6px 14px -8px rgba(46,33,80,.6)}
+@media (max-height:720px){#statusScr .cr-sub{display:none}}
+
+/* ホームのピル（夜だけ・1晩に1回）。呼吸は transform と opacity だけ */
+.odai-pill{position:absolute;z-index:4;left:50%;bottom:calc(var(--sB) + 124px);max-width:calc(100% - 150px);height:40px;padding:0 14px 0 8px;display:flex;align-items:center;gap:8px;border-radius:999px;
+  background:var(--milk) padding-box,var(--milkE) border-box;border:1px solid transparent;box-shadow:var(--soft);color:var(--plumInk);font-size:12px;font-weight:900;white-space:nowrap;
+  opacity:0;pointer-events:none;transform:translate(-50%,8px);transition:opacity .6s,transform .6s var(--sp)}
+.odai-pill.on{opacity:1;pointer-events:auto;transform:translate(-50%,0)}
+.odai-pill.on:active{transform:translate(-50%,0) scale(.97)}
+.odai-pill span{flex:none;font-size:10.5px;color:#7A6FA6;letter-spacing:.1em}
+.odai-pill b{min-width:0;overflow:hidden;text-overflow:ellipsis;font-family:"Zen Maru Gothic",sans-serif;font-feature-settings:"palt" 1;font-size:13px}
+.od-dot{position:relative;flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;color:#FFD98A;background:radial-gradient(120% 120% at 35% 18%,#5D4C98,#33265E 55%,#221846)}
+.od-dot svg.ic{position:relative;z-index:1;width:13px;height:13px;stroke-width:2}
+.od-dot::after{content:"";position:absolute;inset:-5px;border-radius:50%;background:radial-gradient(closest-side,rgba(255,217,138,.45),rgba(255,217,138,0));opacity:.25;transform:scale(.8);animation:odBreath 10s ease-in-out infinite}
+@keyframes odBreath{0%,100%{opacity:.2;transform:scale(.8)}40%{opacity:.75;transform:scale(1.15)}}
+@media (prefers-reduced-motion:reduce){.od-dot::after{animation:none!important;opacity:.4}}
+
+/* マイページ「夜のことば」 */
+.lbl-r{order:3;font-size:11px;letter-spacing:.06em;color:#8A93BE}
+.odai-log{border-radius:var(--r);background:var(--fill) padding-box,var(--edge) border-box;border:1px solid transparent;overflow:hidden}
+.od-row{display:flex;align-items:center;gap:14px;min-height:60px;padding:10px 16px;border-bottom:1px solid var(--line)}.od-row:last-child{border-bottom:0}
+.od-d{flex:none;width:34px;font-size:11px;font-weight:900;color:#8A93BE;letter-spacing:.04em}
+.od-row div{min-width:0;display:flex;flex-direction:column;gap:2px}
+.od-row small{font-size:11px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.od-row b{font-family:"Zen Maru Gothic",sans-serif;font-size:15px;font-weight:900;color:var(--ink);font-feature-settings:"palt" 1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.od-none{padding:16px;font-size:12px;color:var(--sub);line-height:1.7}
+
+/* 昼のワールド：広場カード・パネル・ピルを白いすりガラスに（dusk・golden・night は紺のまま） */
+#world[data-theme=day] .wd{background:var(--milk) padding-box,var(--milkE) border-box;box-shadow:var(--soft);color:var(--plumInk)}
+#world[data-theme=day] .wd small{color:#5D6690}
+#world[data-theme=day] .w-panel{background:var(--milk) padding-box,var(--milkE) border-box;border:1px solid transparent;box-shadow:var(--soft);color:var(--plumInk)}
+#world[data-theme=day] .w-panel h3{color:var(--plumInk)}
+#world[data-theme=day] .w-panel p,#world[data-theme=day] .w-panel .row small{color:#5D6690}
+#world[data-theme=day] .w-panel .btn.ghost{color:var(--plum);background:rgba(46,33,80,.06) padding-box,linear-gradient(180deg,rgba(46,33,80,.18),rgba(46,33,80,.06)) border-box}
+#world[data-theme=day] .w-title,#world[data-theme=day] .w-hint{background:var(--milk) padding-box,var(--milkE) border-box;border:1px solid transparent;box-shadow:var(--soft);color:var(--plumInk)}
+#world[data-theme=day] .w-title small{color:#A8741A}

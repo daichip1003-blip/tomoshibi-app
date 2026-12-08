@@ -63,9 +63,9 @@
     return { P, N, I };
   }
   const sphereProf = (k = 18) => Array.from({ length: k + 1 }, (_, i) => { const t = i / k * Math.PI; return [Math.sin(t), -Math.cos(t)]; });
-  function torus(R, r, seg = 48, side = 14) {
+  function torus(R, r, seg = 48, side = 14, arc = Math.PI * 2) { // arc < 2π で輪の一部（半分の輪は中心が local +z 側）
     const P = [], N = [], I = [];
-    for (let i = 0; i <= seg; i++) { const u = i / seg * Math.PI * 2, cu = Math.cos(u), su = Math.sin(u);
+    for (let i = 0; i <= seg; i++) { const u = i / seg * arc, cu = Math.cos(u), su = Math.sin(u);
       for (let j = 0; j <= side; j++) { const v = j / side * Math.PI * 2, cv = Math.cos(v), sv = Math.sin(v);
         P.push((R + r * cv) * cu, r * sv, (R + r * cv) * su); N.push(cv * cu, sv, cv * su); } }
     for (let i = 0; i < seg; i++) for (let j = 0; j < side; j++) { const a = i * (side + 1) + j, b = a + side + 1; I.push(a, b, a + 1, b, b + 1, a + 1); }
@@ -362,7 +362,7 @@ gl_FragColor=vec4(uBc.rgb*a,a);}`;
     const tile = mesh(lathe([[0, 0], [0.88, 0], [1, 0.15], [1, 0.75], [0.86, 1], [0, 1]], 20));
     const cone = mesh(lathe([[0, 0], [1, 0], [0, 1]], 28));
     const dia = mesh(facet(lathe([[0, -1], [0.7, 0], [0, 0.8]], 6)));
-    const thin = mesh(torus(1, 0.012, 96, 6)), tor = mesh(torus(1, 0.06, 72, 10)), torT = mesh(torus(1, 0.22, 48, 14)), bx = mesh(box());
+    const half = mesh(torus(1, 0.012, 48, 6, Math.PI)), tor = mesh(torus(1, 0.06, 72, 10)), torT = mesh(torus(1, 0.22, 48, 14)), bx = mesh(box());
     const rimP = [[0.97, -0.04], [1, -0.02], [1, 0.02], [0.97, 0.04]];
     const rimM = mesh(lathe(rimP, 64)), lineM = mesh(lathe(rimP.map(([r, y]) => [r, y * 0.4]), 64));
     const prism = mesh(facet(lathe([[0, -0.5], [0.9, -0.5], [1, -0.45], [1, 0.45], [0.9, 0.5], [0, 0.5]], 8)));
@@ -462,7 +462,9 @@ gl_FragColor=vec4(uBc.rgb*a,a);}`;
     for (let i = 0; i < 16; i++) { const near = i % 4 === 3, a = i / 16 * Math.PI * 2 + (rnd() - 0.5) * 0.3, R = near ? 120 + rnd() * 50 : 190 + rnd() * 150, w = near ? 45 + rnd() * 20 : 70 + rnd() * 55;
       clouds.push({ p: [Math.sin(a) * R, near ? 80 + rnd() * 20 : 115 + rnd() * 85, Math.cos(a) * R], w, h: w * 0.42, seed: rnd() * 40 }); }
     // --- far planets (pale, hazed like a daytime moon) ---
-    [[-470, 230, -620, 70, '#FFC9E3'], [560, 170, -480, 44, '#C5F6FA'], [110, 330, 700, 60, '#E5DBFF']].forEach(([x, y, z, r, c]) => { add(thin, { p: [x, y, z], s: [r * 1.7, r * 1.7, r * 1.7], r: [0.35, 0, 0.25], col: '#E8E4DC', em: 0.1, a: 0.3, planet: 1, far: 1, fogN: -1, fogF: 950, mat: -1, rough: 0.5, base: -1000 }, skyObjs); add(sph, { p: [x, y, z], s: [r, r, r], col: mute(c, 0.6), em: 0, planet: 1, ball: 1, far: 1, fogN: -1, fogF: 950, mat: -1, rough: 0.8, base: -1000 }, skyObjs); });
+    [[-470, 230, -620, 70, '#FFC9E3'], [560, 170, -480, 44, '#C5F6FA'], [110, 330, 700, 60, '#E5DBFF']].forEach(([x, y, z, r, c]) => { const ring = back => add(half, { p: [x, y, z], s: [r * 1.7, r * 1.7, r * 1.7], r: [0.35, 0, 0.25], col: '#E8E4DC', em: 0.1, a: 0.3, planet: 1, ringHalf: 1, back, far: 1, fogN: -1, fogF: 950, mat: -1, rough: 0.5, base: -1000 }, skyObjs);
+      // 輪は「後ろ半分 → 球 → 前半分」の順に描く（深度を使わずに、球の手前を横切る弧が球の上に見える）
+      ring(1); add(sph, { p: [x, y, z], s: [r, r, r], col: mute(c, 0.6), em: 0, planet: 1, ball: 1, far: 1, fogN: -1, fogF: 950, mat: -1, rough: 0.8, base: -1000 }, skyObjs); ring(0); });
 
     // --- avatars ---
     for (let i = 0; i < 30; i++) {
@@ -597,7 +599,7 @@ gl_FragColor=vec4(uBc.rgb*a,a);}`;
   function setTheme(m, fade) {
     const t = THEMES[m] || THEMES.night, T = derive(m, t);
     if (fade && TH && m !== theme) blend = { from: TH, to: T, t0: performance.now(), dur: 1600 }; else { blend = null; TH = T; }
-    theme = m; if (labels) labels.dataset.theme = m; }
+    theme = m; if (labels) { labels.dataset.theme = m; if (labels.parentNode) labels.parentNode.dataset.theme = m; } }
   function atmU(p) { gl.uniform3fv(p.u.uL, V3.norm(TH.L)); gl.uniform3fv(p.u.uSunC, TH.sc); gl.uniform3fv(p.u.uFog, TH.horC); gl.uniform3fv(p.u.uSunG, TH.sg); gl.uniform4fv(p.u.uAtm, TH.atm); }
 
   // ---------- labels ----------
@@ -696,12 +698,15 @@ gl_FragColor=vec4(uBc.rgb*a,a);}`;
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); draws++;
     // sky objects (planets, huge rings): right after the sky, faded by TH.sky0 (gone by day, faint at dusk)
     // 深度は使わない（深度テスト・書き込み・深度の消去なし）。惑星の球は凸なので裏面を描かない（CULL_FACE）だけで正しく見える。
-    // 輪は球より先に描く（skyObjs の並び）ので、球が輪の重なりを覆う。画面の外の物は描かない。
+    // 惑星の輪は半分の輪を毎フレーム回し、切れ目を視線と直角にして「後ろ半分 → 球 → 前半分」の順に描く（o.Mx）。画面の外の物は描かない。
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     p = P.mesh; gl.useProgram(p.p); setLight(p); gl.disableVertexAttribArray(p.a.aC); gl.vertexAttrib4f(p.a.aC, 1, 1, 1, 0);
     for (const o of skyObjs) { const kk = o.planet ? TH.sky0 : 0.5 + 0.5 * TH.sky0; if (kk < 0.03) continue;
       const c = M4.xf(VP, o.p); if (c[3] <= 0) continue; const rr = Math.max(o.s[0], o.s[1], o.s[2]) * 2 / c[3] + 0.05;
       if (Math.abs(c[0] / c[3]) > 1 + rr || Math.abs(c[1] / c[3]) > 1 + rr) continue;
+      if (o.ringHalf) { const R0 = M4.compose(o.p, [1, 1, 1], o.r), dx = camPos[0] - o.p[0], dy = camPos[1] - o.p[1], dz = camPos[2] - o.p[2];
+        const th = Math.atan2(R0[0] * dx + R0[1] * dy + R0[2] * dz, R0[8] * dx + R0[9] * dy + R0[10] * dz) + (o.back ? Math.PI : 0), cs = Math.cos(th), sn = Math.sin(th);
+        o.Mx = M4.mul(M4.compose(o.p, o.s, o.r), new Float32Array([cs, 0, -sn, 0, 0, 1, 0, 0, sn, 0, cs, 0, 0, 0, 0, 1])); }
       if (o.ball) { gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); } else gl.disable(gl.CULL_FACE);
       const a0 = o.a; o.a = a0 * kk; drawObj(p, o); o.a = a0; }
     gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND);
@@ -813,7 +818,7 @@ gl_FragColor=vec4(uBc.rgb*a,a);}`;
   function drawObj(p, o) {
     const m = o.m; if (boundMesh !== m) { gl.bindBuffer(gl.ARRAY_BUFFER, m.vb); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.ib); gl.enableVertexAttribArray(p.a.aP); gl.vertexAttribPointer(p.a.aP, 3, gl.FLOAT, false, 24, 0); gl.enableVertexAttribArray(p.a.aN); gl.vertexAttribPointer(p.a.aN, 3, gl.FLOAT, false, 24, 12); boundMesh = m; }
     if (o.parent) { const k = o.parent.k; gl.uniformMatrix4fv(p.u.uM, false, M4.compose(o.p, o.s, o.r)); gl.uniformMatrix4fv(p.u.uPM, false, o.parent.M); gl.uniform1f(p.u.uWave, 1); gl.uniform1f(p.u.uWT, curT * 1.25); gl.uniform3fv(p.u.uNS, [1 / (k * o.s[0]), 1 / (k * o.s[1]), 1 / (k * o.s[2])]); }
-    else { gl.uniformMatrix4fv(p.u.uPM, false, ID4); gl.uniform1f(p.u.uWave, 0); gl.uniformMatrix4fv(p.u.uM, false, M4.compose(o.p, o.s, o.r)); gl.uniform3fv(p.u.uNS, [1 / o.s[0], 1 / o.s[1], 1 / o.s[2]]); }
+    else { gl.uniformMatrix4fv(p.u.uPM, false, ID4); gl.uniform1f(p.u.uWave, 0); gl.uniformMatrix4fv(p.u.uM, false, o.Mx || M4.compose(o.p, o.s, o.r)); gl.uniform3fv(p.u.uNS, [1 / o.s[0], 1 / o.s[1], 1 / o.s[2]]); }
     const em = o.em + (TH.em && !o.far ? TH.em * 0.6 : 0);
     gl.uniform3fv(p.u.uCol, o.c); gl.uniform3fv(p.u.uEm, [o.c[0] * em, o.c[1] * em, o.c[2] * em]);
     const fn = o.fogN !== undefined ? o.fogN : o.far ? 900 : TH.fogN, ff = o.fogF !== undefined ? o.fogF : o.far ? 2400 : TH.fogN + 2.6 / TH.fd;
@@ -884,5 +889,5 @@ gl_FragColor=vec4(uBc.rgb*a,a);}`;
   function intro() { cam.dist = 460; cam.pitch = 1.15; cam.yaw = goal.yaw - 1.2; cam.tgt = [0, 40, 0]; overview(); }
   function setMe(o) { if (!me) return; if (o.color) { me.col = o.color; setMeSprite(o.color); } if (o.status) { me.label = o.status; const l = LB.find(x => x.f === me); if (l) l.e.textContent = o.status; } }
   function setCounts(map) { DISTRICTS.forEach(d => { d.count = map[d.id] || d.count; }); if (labels) makeLabels(); }
-  G.World = { init, start, stop, intro, flyTo, overview, focusWhale: () => focus(whale.p, 78, 0.18), focus, setTheme, setMe, setCounts, DISTRICTS, on: (e, f) => (listeners[e] = listeners[e] || []).push(f), get ok() { return !!gl; }, get fps() { return 1 / dtAvg; }, get __n() { return draws; }, get __objs() { return objs.length; }, get __sun() { const q = TH && VP && project(V3.add(camPos, V3.mul(V3.norm(TH.L), 1000))); return { x: q ? +(q[0] / W).toFixed(3) : null, y: q ? +(q[1] / H).toFixed(3) : null, auto }; }, get __flock() { return flock ? { state: 'flying', u: +((curT - flock.t0) / flock.dur).toFixed(3), dir: flock.dir } : { state: 'resting', next: +flockNext.toFixed(1) }; } };
+  G.World = { init, start, stop, intro, flyTo, overview, focusWhale: () => focus(whale.p, 78, 0.18), focus, setTheme, setMe, setCounts, DISTRICTS, on: (e, f) => (listeners[e] = listeners[e] || []).push(f), get ok() { return !!gl; }, get fps() { return 1 / dtAvg; }, get __n() { return draws; }, get __objs() { return objs.length; }, get __sun() { const q = TH && VP && project(V3.add(camPos, V3.mul(V3.norm(TH.L), 1000))); return { x: q ? +(q[0] / W).toFixed(3) : null, y: q ? +(q[1] / H).toFixed(3) : null, auto }; }, get __planets() { return skyObjs.filter(o => o.ball).map(o => { const q = VP && project(o.p); return q ? { x: +(q[0] / W).toFixed(3), y: +(q[1] / H).toFixed(3), r: +(o.s[0] / q[2] / Math.tan((W < H ? 1.15 : 0.85) / 2) * H / 2).toFixed(1), on: TH.sky0 >= 0.03 && q[0] > 0 && q[0] < W && q[1] > 0 && q[1] < H } : { x: null, y: null, r: 0, on: false }; }); }, get __flock() { return flock ? { state: 'flying', u: +((curT - flock.t0) / flock.dur).toFixed(3), dir: flock.dir } : { state: 'resting', next: +flockNext.toFixed(1) }; } };
 })(window);

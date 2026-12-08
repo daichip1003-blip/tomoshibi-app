@@ -128,3 +128,15 @@
 - 遠くの空を渡る鳥の群れ（夜は金と白銀の光の列）：`P.bird`、28羽を1回の描画。26秒かけて渡り、20〜40秒休む（休み中は描かない）。`World.__flock` で状態を確認。
 - 灯す演出：`#stGo` で振動「とくん」`[12,70,24]`、アバターがキラキラ顔、光の輪（`kindle()`）と上へ昇る火花、やさしい鈴の音（`chime()`、WebAudio合成、`S.sfx`＝マイページの「効果音 あり/なし」）。0.42秒後に閉じて、地図の自分の灯が明るく脈打ち中央へ（`glowMe()`、初回は `placeMarkers()` が引き継ぐ）。確認は `team/tools/kindle.js`。
 - `MESH_FS` の uniform は16 vec4 のまま（増やしていない）。
+
+## 第7弾：昼のワールドの仕上げとクジラ＋本物の光の地図（2026-12、spec-003）
+- 昼の空：`SKY_FS` の `uHz` を vec4 にし、w＝グラデーションが上の色になりきる高さ（テーマの `gradTop`、昼0.26・ほかは0.55）。昼は top `#2F6FE0`、hor `#C9DCF3`（淡い空色のかすみ）、hazeK 14（地平線のかすみは細い帯）、expo 0.9。平原の明るさは `team/tools/lum.js`（UIを隠した `w.js` の `CLEAN=1` の画像で下1/3が約0.73）。
+- 太陽の追いかけは速さ1.5、`SUN_OFF` 0.12（太陽は画面の左寄り、ハブやクジラの真後ろを避ける）。`World.__sun`＝太陽の画面の位置 `{x,y}`（割合）と `auto`。夕方の太陽は高さ約3.5°、golden は約2.3°。
+- 空の物（惑星・空の輪）は深度を使わない（深度テスト・書き込み・`gl.clear(DEPTH)` なし）。惑星の球だけ CULL_FACE（BACK）、輪は球より先に描く。画面の外の物は描かない。
+- クジラは本物の地球の色：深い海〜浅い海（つや r0.28）、土・乾いた草原・森・岩肌、流れる白い雲、灰色がかった淡い青のお腹。夜だけ陸にまばらな橙の都市の灯（`uAtm.x`＝sunI から作る `nk`、uniform は足していない）。ふちは薄い大気の青。体の色 `#7FA0C8` は夜に紺く沈ませるため。glow は `#9FB4D8` a0.16。
+- 地図（GL JS v3.9.0 のまま）：v3.9.0 では `colorWater` などの config が効かない可能性が高いので、自前のレイヤーで塗る（`tm-tint`＝地面の色合い（background）、`tm-water`、`tm-green`（公園・草地・森など）、いずれも slot bottom で `tm-hill` の前）。岸の内側に浅瀬の帯 `tm-water-shore`（`SHORE=1`、陸の側に出たら -1）、岸の細い光 `tm-water-glow`。道の光は3段階（高速・幹線＞主要道＞生活道）、光の点は高速・幹線だけ。
+- 時間帯の色は `app.js` の `MAPT[tone]` の表1つ（k・tint・water・green・hill・shore・fog）。hillshade の光は `sunPos()`（高さと方位）の本物の太陽の方位（5°単位、anchor は map）、夜は315。lightPreset：day/dawn/dusk/night はそのまま、blue は太陽が -4° 以上なら dawn/dusk、未満なら night。
+- `styleMap()` は「時間帯｜山の陰の向き｜2D/3D」が変わったときだけ色を塗り直す（毎分の無駄な描き直しをしない）。lightPreset も変わったときだけ。
+- 3D のカメラ：zoom 15.2・pitch 62。夜明け・夕方・ブルーアワーは太陽の方角を向く（10°単位、VIEW を使うときだけ）。最初の1回だけ真上（zoom 13.8）から降りてくる（2.2秒。2D・動きを減らす設定ではしない）。地図をずっと回す演出はしない。
+- 確認：`team/tools/mapcheck.js <repo> <style-spec のパス>`（モックの地図で5つの時間帯をスタイル仕様で検証、v3.9.0 で使えるか、applyTheme 2回目の塗り直し0回、sunPos、2D/3D・ワールドの出入り）。`mapmock.js` はレイヤー・霧・config・カメラを保存する（`window.__map`）。
+- `MESH_FS` の uniform は16 vec4 のまま。

@@ -105,16 +105,21 @@
   const dayKey = d => `${d.getUTCFullYear()}-${d.getUTCMonth() + 1}-${d.getUTCDate()}`;
   // ---- 本物の太陽：場所と時刻から太陽の高さを計算し、時間帯（tone）を決める ----
   const RAD = Math.PI / 180;
-  function sunElev(ms, lat, lng) {
+  // 太陽の高さ el（度）と方位 az（北から時計回りの度、0〜360）
+  function sunPos(ms, lat, lng) {
     const t = ms / 864e5 + 2440587.5 - 2451545.0;
     const L = (280.46 + 0.9856474 * t) % 360, g = ((357.528 + 0.9856003 * t) % 360) * RAD;
     const lam = (L + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) * RAD, eps = (23.439 - 4e-7 * t) * RAD;
     const dec = Math.asin(Math.sin(eps) * Math.sin(lam)), ra = Math.atan2(Math.cos(eps) * Math.sin(lam), Math.cos(lam));
     const ha = ((280.46061837 + 360.98564736629 * t) % 360 + lng) * RAD - ra;
-    return Math.asin(Math.sin(lat * RAD) * Math.sin(dec) + Math.cos(lat * RAD) * Math.cos(dec) * Math.cos(ha)) / RAD;
+    const el = Math.asin(Math.sin(lat * RAD) * Math.sin(dec) + Math.cos(lat * RAD) * Math.cos(dec) * Math.cos(ha)) / RAD;
+    const az = (Math.atan2(-Math.sin(ha), Math.tan(dec) * Math.cos(lat * RAD) - Math.sin(lat * RAD) * Math.cos(ha)) / RAD + 360) % 360;
+    return { el, az };
   }
+  const sunElev = (ms, lat, lng) => sunPos(ms, lat, lng).el;
   const here = () => S.loc || [139.7671, 35.6812];
   const elevNow = (ms = Date.now()) => { const [lng, lat] = here(); return sunElev(ms, lat, lng); };
+  const sunAzNow = () => { const [lng, lat] = here(); return sunPos(Date.now(), lat, lng).az; };
   // 前後の日の出・日の入りを探す（10分刻み＋二分法、10分ごとにキャッシュ）
   let sunC = null;
   function sunTimes() {
@@ -137,13 +142,18 @@
     }
     return (sunC = out);
   }
+  let toneX = null; // テスト用（__T.setTone）。本番では null のまま
   function tone() {
+    if (toneX) return toneX;
     if (S.theme === 'night') return 'night'; if (S.theme === 'day') return 'day';
     const e = elevNow(), rising = elevNow(Date.now() + 12e5) > e;
     return e >= 8 ? 'day' : e >= 0 ? (rising ? 'dawn' : 'dusk') : e >= -8 ? 'blue' : 'night';
   }
   const phase = () => { const t = tone(); return t === 'day' ? 'day' : t === 'night' ? 'night' : 'dusk'; };
-  const preset = () => { const t = tone(); if (t === 'blue') return elevNow(Date.now() + 12e5) > elevNow() ? 'dawn' : 'dusk'; return t; };
+  // 地図の lightPreset：ブルーアワーは太陽が -4° 以上なら dawn/dusk、それより低ければもう暗いので night
+  const preset = () => { const t = tone(); if (t !== 'blue') return t;
+    const e = toneX === 'blue' ? -6 : elevNow(); if (e < -4) return 'night';
+    return elevNow(Date.now() + 12e5) > elevNow() ? 'dawn' : 'dusk'; };
   let worldNature = false;
   function applyTheme() {
     const t = tone();
@@ -151,7 +161,7 @@
     $$('.sb').forEach(x => { x.dataset.tone = t; });
     document.documentElement.dataset.tone = t;
     if (window.World && World.ok && !worldNature) World.setTheme(phase(), true);
-    if (map && map.setConfigProperty) { try { map.setConfigProperty('basemap', 'lightPreset', preset()); } catch (e) {} styleMap(); }
+    if (map) styleMap();
   }
 
   // streak
@@ -317,17 +327,23 @@
     } catch (e) {}
   }
   const is3d = () => S.map3d !== false;
-  const VIEW = () => ({ center: me, zoom: 15.1, pitch: is3d() ? 60 : 0, bearing: is3d() ? -18 : 0 });
+  // 3D：夕方・夜明け・ブルーアワーは太陽の方角（10°単位）を向く。毎分は動かさない（VIEW を使うときだけ決まる）
+  const VIEW = () => { if (!is3d()) return { center: me, zoom: 15.1, pitch: 0, bearing: 0 };
+    const t = tone(), b = ['dawn', 'dusk', 'blue'].includes(t) ? Math.round(sunAzNow() / 10) * 10 : -18;
+    return { center: me, zoom: 15.2, pitch: 62, bearing: ((b + 540) % 360) - 180 }; };
   function initMap() {
     const el = $('#map');
     if (!window.mapboxgl) { el.classList.add('nomap'); el.dataset.msg = '地図を読み込めませんでした。通信を確認して開き直してください。'; return; }
     try {
       mapboxgl.accessToken = MAPBOX_TOKEN;
+      // 最初の1回だけ、真上から地図に降りてくる（3Dのとき。動きを減らす設定の人にはしない）
+      const descend = is3d() && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+      lastPreset = preset(); lastMapKey = '';
       map = new mapboxgl.Map(Object.assign({ container: 'map', style: 'mapbox://styles/mapbox/standard', language: 'ja', projection: 'globe', antialias: true,
-        config: { basemap: Object.assign({ lightPreset: preset(), showPointOfInterestLabels: false, showTransitLabels: false, showPedestrianRoads: false, show3dObjects: false }, mapColors()) }, attributionControl: false, logoPosition: 'top-left' }, VIEW()));
+        config: { basemap: Object.assign({ lightPreset: lastPreset, showPointOfInterestLabels: false, showTransitLabels: false, showPedestrianRoads: false, show3dObjects: false }, mapColors()) }, attributionControl: false, logoPosition: 'top-left' }, descend ? Object.assign({}, VIEW(), { pitch: 0, zoom: 13.8 }) : VIEW()));
       map.addControl(new mapboxgl.AttributionControl({ compact: true }), 'top-left');
-      map.on('style.load', () => { try { map.setConfigProperty('basemap', 'lightPreset', preset()); } catch (e) {} addMapLayers(); styleMap(); });
-      map.on('load', () => { placeMarkers(); });
+      map.on('style.load', () => { lastPreset = ''; lastMapKey = ''; addMapLayers(); styleMap(); });
+      map.on('load', () => { placeMarkers(); if (descend) map.easeTo(Object.assign(VIEW(), { duration: 2200 })); });
       map.on('error', e => { if (e && e.error && /401|403|token/i.test(String(e.error.message || e.error.status))) showErr('地図のトークンを確認してください'); });
     } catch (e) { el.classList.add('nomap'); el.dataset.msg = 'この端末では地図を表示できませんでした。'; }
   }
@@ -339,12 +355,37 @@
   }
   const ROAD = ['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'street', 'street_limited'];
   const Z = (a, b, c) => ['interpolate', ['exponential', 1.5], ['zoom'], 10, a, 14, b, 18, c];
+  // 時間帯ごとの地図の色（表は1つ）。k＝光（道・岸・台地の灯の強さ）。hill＝[影, 明かり, アクセント, 強さ]
+  // （v3.9.0 では colorWater などの config が効かない可能性が高いので、水・緑・地面の色合いは自前のレイヤーで塗る）
+  const MAPT = {
+    day: { k: 0, tint: ['#FFFFFF', 0], water: '#9CC6EC', green: ['#CFE6CF', 0.5], hill: ['#7D8AA8', '#FFFFFF', '#B9C2DA', 0.5], shore: '#CFE7FA',
+      fog: { color: '#D6E6F8', 'high-color': '#4F8FE6', 'space-color': '#9EC4F2', 'horizon-blend': 0.08, 'star-intensity': 0, range: [1, 12] } },
+    dawn: { k: 0.25, tint: ['#2A2E6A', 0.12], water: '#7FA6D6', green: ['#9DB596', 0.35], hill: ['#4A3A6A', '#FFD9B8', '#7A6A9A', 0.7], shore: '#CFE7FA',
+      fog: { color: '#F2D3C8', 'high-color': '#8A9BE0', 'space-color': '#3B4A9A', 'horizon-blend': 0.18, 'star-intensity': 0.1, range: [0.8, 10] } },
+    dusk: { k: 0.4, tint: ['#2A2E6A', 0.18], water: '#6E88C8', green: ['#8FA38A', 0.3], hill: ['#3A2A5A', '#FFC9A0', '#6A5A8A', 0.7], shore: '#CFE7FA',
+      fog: { color: '#F0B8A0', 'high-color': '#6A5BC0', 'space-color': '#1E1E5C', 'horizon-blend': 0.2, 'star-intensity': 0.2, range: [0.8, 9] } },
+    blue: { k: 0.75, tint: ['#141A44', 0.3], water: '#1B3A78', green: ['#1E2E52', 0.45], hill: ['#060A24', '#4A54A0', '#18204E', 0.55], shore: '#2E5FA8',
+      fog: { color: '#4A5A9E', 'high-color': '#22307A', 'space-color': '#0C1236', 'horizon-blend': 0.18, 'star-intensity': 0.45, range: [0.8, 9] } },
+    night: { k: 1, tint: ['#0E1438', 0.4], water: '#0E2E6A', green: ['#1A2A4A', 0.5], hill: ['#04061A', '#3E4686', '#141A44', 0.45], shore: '#2E5FA8',
+      fog: { color: '#1A1E4A', 'high-color': '#0E1438', 'space-color': '#050818', 'horizon-blend': 0.12, 'star-intensity': 0.75, range: [0.8, 9] } },
+  };
+  // 道は3段階（大：高速・幹線、中：主要道、小：生活道）。match を zoom の interpolate の出力に入れる
+  const RM = (a, b, c) => ['match', ['get', 'class'], ['motorway', 'trunk'], a, ['primary', 'secondary'], b, c];
+  const RZ = (a, b, c) => ['interpolate', ['exponential', 1.5], ['zoom'], 10, RM(a[0], b[0], c[0]), 14, RM(a[1], b[1], c[1]), 18, RM(a[2], b[2], c[2])];
+  const SHORE = 1; // 岸の浅瀬の帯の向き（帯が陸の側に出ていたら -1 にする）
+  // 山の陰の光の向き：夜は 315（月の代わりに、起伏がいちばん読みやすい向き）、ほかは本物の太陽の方位（5°単位）
+  const hillDir = t => t === 'night' ? 315 : (Math.round(sunAzNow() / 5) * 5) % 360;
   function addMapLayers() {
     if (!map || map.getSource('tm-streets')) return;
     try {
       map.addSource('tm-dem', { type: 'raster-dem', url: 'mapbox://mapbox.mapbox-terrain-dem-v1', tileSize: 512, maxzoom: 14 });
       map.addSource('tm-streets', { type: 'vector', url: 'mapbox://mapbox.mapbox-streets-v8' });
-      map.addLayer({ id: 'tm-hill', type: 'hillshade', source: 'tm-dem', slot: 'bottom', paint: { 'hillshade-exaggeration': 0.65, 'hillshade-shadow-color': '#04061A', 'hillshade-highlight-color': '#6A70B8', 'hillshade-accent-color': '#141A44', 'hillshade-illumination-direction': 315 } });
+      const M0 = MAPT[tone()] || MAPT.night;
+      // 地面の色合い（夜は紺に寄せる）→ 水 → 緑 → 山の陰。足した順に重なる（すべて slot bottom）
+      map.addLayer({ id: 'tm-tint', type: 'background', slot: 'bottom', paint: { 'background-color': M0.tint[0], 'background-opacity': M0.tint[1] } });
+      map.addLayer({ id: 'tm-water', type: 'fill', source: 'tm-streets', 'source-layer': 'water', slot: 'bottom', paint: { 'fill-color': M0.water, 'fill-emissive-strength': 0.6 * M0.k } });
+      map.addLayer({ id: 'tm-green', type: 'fill', source: 'tm-streets', 'source-layer': 'landuse', slot: 'bottom', filter: ['match', ['get', 'class'], ['park', 'grass', 'wood', 'pitch', 'cemetery', 'scrub'], true, false], paint: { 'fill-color': M0.green[0], 'fill-opacity': M0.green[1] } });
+      map.addLayer({ id: 'tm-hill', type: 'hillshade', source: 'tm-dem', slot: 'bottom', paint: { 'hillshade-exaggeration': M0.hill[3], 'hillshade-shadow-color': M0.hill[0], 'hillshade-highlight-color': M0.hill[1], 'hillshade-accent-color': M0.hill[2], 'hillshade-illumination-direction': hillDir(tone()), 'hillshade-illumination-anchor': 'map' } });
       const road = ['match', ['get', 'class'], ROAD, true, false];
       const L = (id, layer, filter, paint, layout) => map.addLayer({ id, type: 'line', source: 'tm-streets', 'source-layer': layer, slot: 'middle', filter, layout: Object.assign({ 'line-cap': 'round', 'line-join': 'round' }, layout || {}), paint: Object.assign({ 'line-emissive-strength': 1 }, paint) });
       // 立体感：建物を一軒ずつではなく、低く丸めた「もっこりした台地」として盛り上げる（3Dのときだけ）
@@ -353,11 +394,14 @@
         layout: { 'fill-extrusion-edge-radius': 0.6, visibility: is3d() ? 'visible' : 'none' },
         paint: { 'fill-extrusion-color': massColor(), 'fill-extrusion-height': ['interpolate', ['linear'], ['zoom'], 13, 0, 14.5, MH], 'fill-extrusion-base': 0, 'fill-extrusion-opacity': 0.96, 'fill-extrusion-vertical-gradient': true,
           'fill-extrusion-ambient-occlusion-intensity': 0.45, 'fill-extrusion-ambient-occlusion-radius': 6, 'fill-extrusion-flood-light-color': '#FFB86A', 'fill-extrusion-flood-light-intensity': 0.35, 'fill-extrusion-flood-light-ground-radius': 14, 'fill-extrusion-flood-light-wall-radius': 6, 'fill-extrusion-emissive-strength': 0.25, 'fill-extrusion-rounded-roof': true } });
-      L('tm-water-glow', 'water', ['all'], { 'line-color': '#4FA8FF', 'line-width': Z(1.5, 4, 10), 'line-blur': Z(1.5, 4, 10), 'line-opacity': 0.7 });
+      // 岸の内側の浅瀬の明るい帯 → 岸の細い光
+      L('tm-water-shore', 'water', ['all'], { 'line-color': M0.shore, 'line-width': Z(1, 4, 10), 'line-blur': Z(1, 3, 8), 'line-opacity': 0.5, 'line-offset': ['interpolate', ['linear'], ['zoom'], 12, 0.5 * SHORE, 15, 2 * SHORE, 18, 5 * SHORE] });
+      L('tm-water-glow', 'water', ['all'], { 'line-color': '#4FA8FF', 'line-width': Z(0.8, 2, 5), 'line-blur': Z(0.8, 2, 4), 'line-opacity': 0.55 * M0.k });
       L('tm-river-glow', 'waterway', ['match', ['get', 'class'], ['river', 'canal', 'stream'], true, false], { 'line-color': '#5AB4FF', 'line-width': Z(2, 6, 16), 'line-blur': Z(2, 5, 12), 'line-opacity': 0.75 });
-      L('tm-road-glow', 'road', road, { 'line-color': '#FFAE4A', 'line-width': Z(2, 7, 22), 'line-blur': Z(2, 6, 18), 'line-opacity': 0.42 });
-      L('tm-road-core', 'road', road, { 'line-color': '#FFD58A', 'line-width': Z(0.4, 1.2, 3), 'line-opacity': 0.85 });
-      L('tm-road-dots', 'road', ['match', ['get', 'class'], ['motorway', 'trunk', 'primary', 'secondary'], true, false], { 'line-color': '#FFF4D8', 'line-width': Z(0.8, 2.2, 4.5), 'line-dasharray': [0.05, 3.2], 'line-opacity': 0.95 });
+      // 道の光は3段階：大きな道ほど太く明るい金、生活道は控えめ
+      L('tm-road-glow', 'road', road, { 'line-color': RM('#FFB65A', '#FFAE4A', '#E59A50'), 'line-width': RZ([3, 10, 28], [2, 7, 20], [0, 3, 10]), 'line-blur': Z(2, 6, 18), 'line-opacity': ['*', M0.k, RM(0.55, 0.42, 0.18)] });
+      L('tm-road-core', 'road', road, { 'line-color': RM('#FFE3A8', '#FFD58A', '#D9B47A'), 'line-width': RZ([0.8, 2, 4.5], [0.5, 1.4, 3.2], [0.2, 0.6, 1.6]), 'line-opacity': ['*', M0.k, RM(0.95, 0.85, 0.45)] });
+      L('tm-road-dots', 'road', ['match', ['get', 'class'], ['motorway', 'trunk'], true, false], { 'line-color': '#FFF4D8', 'line-width': Z(0.8, 2.2, 4.5), 'line-dasharray': [0.05, 3.2], 'line-opacity': 0.95 * M0.k });
       // 自分のまわり約400m（直径）の光の円
       map.addSource('tm-me', { type: 'geojson', data: meDisk() });
       map.addLayer({ id: 'tm-me-fill', type: 'fill', source: 'tm-me', slot: 'middle', paint: { 'fill-color': '#FFD27A', 'fill-opacity': 0.13, 'fill-emissive-strength': 1 } });
@@ -368,28 +412,39 @@
   }
   function massColor() {
     const H = ['min', ['*', ['coalesce', ['get', 'height'], 8], 0.45], 26];
-    return tone() === 'day' ? ['interpolate', ['linear'], H, 0, '#E9EAF4', 26, '#FFFFFF'] : ['interpolate', ['linear'], H, 0, '#1E2557', 26, '#3A4288'];
+    const t = tone();
+    return t === 'day' ? ['interpolate', ['linear'], H, 0, '#E9EAF4', 26, '#FFFFFF'] : t === 'dawn' || t === 'dusk' ? ['interpolate', ['linear'], H, 0, '#5A4E7E', 26, '#8E7EA8'] : ['interpolate', ['linear'], H, 0, '#1E2557', 26, '#3A4288'];
   }
   function meDisk() {
     const R = 200, ring = []; for (let i = 0; i <= 72; i++) { const a = i / 72 * Math.PI * 2; ring.push([me[0] + Math.cos(a) * R / (111320 * Math.cos(me[1] * RAD)), me[1] + Math.sin(a) * R / 110540]); }
     return { type: 'Feature', geometry: { type: 'Polygon', coordinates: [ring] } };
   }
   function setTerrain() { if (!map || !map.setTerrain) return; try { map.setTerrain(is3d() ? { source: 'tm-dem', exaggeration: 1.6 } : null); if (map.getLayer('tm-mass')) map.setLayoutProperty('tm-mass', 'visibility', is3d() ? 'visible' : 'none'); } catch (e) {} }
+  // lightPreset は値が変わったときだけ設定する
+  let lastPreset = '', lastMapKey = '';
+  function setPreset() { const p = preset(); if (p === lastPreset || !map.setConfigProperty) return; lastPreset = p; try { map.setConfigProperty('basemap', 'lightPreset', p); } catch (e) {} }
+  // MAPT の表から地図の色を作る。applyTheme() は毎分呼ばれるので、時間帯・山の陰の向き・2D/3D が同じなら何もしない
   function styleMap() {
     if (!map || !map.getLayer || !map.getLayer('tm-road-glow')) return;
-    const t = tone(), k = t === 'day' ? 0 : t === 'night' ? 1 : 0.6;
+    setPreset();
+    const t = tone(), M = MAPT[t] || MAPT.night, k = M.k, hd = hillDir(t), key = t + '|' + hd + '|' + is3d();
+    if (key === lastMapKey) return; lastMapKey = key;
+    const P = (id, p, v) => { if (map.getLayer(id)) map.setPaintProperty(id, p, v); };
     try {
       Object.entries(mapColors()).forEach(([a, v]) => map.setConfigProperty('basemap', a, v));
-      [['tm-road-glow', 0.42], ['tm-road-core', 0.85], ['tm-road-dots', 0.95], ['tm-water-glow', 0.7], ['tm-river-glow', 0.75]].forEach(([id, o]) => map.setPaintProperty(id, 'line-opacity', o * k));
-      if (map.getLayer('tm-mass')) { map.setPaintProperty('tm-mass', 'fill-extrusion-color', massColor()); map.setPaintProperty('tm-mass', 'fill-extrusion-flood-light-intensity', 0.35 * k); map.setPaintProperty('tm-mass', 'fill-extrusion-emissive-strength', 0.25 * k); }
-      map.setPaintProperty('tm-hill', 'hillshade-highlight-color', t === 'day' ? '#FFFFFF' : '#6A70B8');
-      map.setPaintProperty('tm-hill', 'hillshade-shadow-color', t === 'day' ? '#8A93BE' : '#04061A');
-      map.setFog(t === 'day' ? { range: [0.8, 9], color: '#F3F1FF', 'high-color': '#9EC2FF', 'space-color': '#CFE2FF', 'horizon-blend': 0.12, 'star-intensity': 0 }
-        : t === 'night' ? { range: [0.8, 9], color: '#1A1E4A', 'high-color': '#0E1438', 'space-color': '#050818', 'horizon-blend': 0.14, 'star-intensity': 0.7 }
-        : { range: [0.8, 9], color: '#5A4C8E', 'high-color': '#2A3A8A', 'space-color': '#0E1236', 'horizon-blend': 0.2, 'star-intensity': 0.35 });
+      P('tm-tint', 'background-color', M.tint[0]); P('tm-tint', 'background-opacity', M.tint[1]);
+      P('tm-water', 'fill-color', M.water); P('tm-water', 'fill-emissive-strength', 0.6 * k);
+      P('tm-green', 'fill-color', M.green[0]); P('tm-green', 'fill-opacity', M.green[1]);
+      P('tm-hill', 'hillshade-shadow-color', M.hill[0]); P('tm-hill', 'hillshade-highlight-color', M.hill[1]); P('tm-hill', 'hillshade-accent-color', M.hill[2]); P('tm-hill', 'hillshade-exaggeration', M.hill[3]);
+      P('tm-hill', 'hillshade-illumination-direction', hd);
+      P('tm-water-shore', 'line-color', M.shore);
+      P('tm-water-glow', 'line-opacity', 0.55 * k); P('tm-river-glow', 'line-opacity', 0.75 * k);
+      P('tm-road-glow', 'line-opacity', ['*', k, RM(0.55, 0.42, 0.18)]); P('tm-road-core', 'line-opacity', ['*', k, RM(0.95, 0.85, 0.45)]); P('tm-road-dots', 'line-opacity', 0.95 * k);
+      if (map.getLayer('tm-mass')) { P('tm-mass', 'fill-extrusion-color', massColor()); P('tm-mass', 'fill-extrusion-flood-light-intensity', 0.35 * k); P('tm-mass', 'fill-extrusion-emissive-strength', 0.25 * k); }
+      map.setFog(Object.assign({}, M.fog));
     } catch (e) {}
   }
-  $('#dimBtn').onclick = () => { S.map3d = !is3d(); save(); V(10); $('#dimBtn').textContent = is3d() ? '2D' : '3D'; setTerrain(); map && map.easeTo(Object.assign(VIEW(), { duration: 900 })); };
+  $('#dimBtn').onclick = () => { S.map3d = !is3d(); save(); V(10); $('#dimBtn').textContent = is3d() ? '2D' : '3D'; setTerrain(); styleMap(); map && map.easeTo(Object.assign(VIEW(), { duration: 900 })); };
   $('#dimBtn').textContent = is3d() ? '2D' : '3D';
   function marker(status, color, mine) {
     const e = document.createElement('div'); e.className = 'mk' + (mine ? ' me' : '');
@@ -794,5 +849,5 @@
     else enterHome();
   }, 2500);
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
-  window.__T = { S, enterHome, applyTheme, tone, tickClock, startCall, pickStamp, sendStamp: k => sendStamp(k), dropStamp: k => dropStamp(k), openRoom, openWatch, enterWorld, exitWorld, runEvent, renderMe, openPage, openSheet, show, onbRender, goCreate, openStatus, setSlide: i => { si = i; onbRender(); } };
+  window.__T = { S, enterHome, applyTheme, tone, preset, sunPos, MAPT, VIEW, setTone: t => { toneX = t; lastMapKey = ''; applyTheme(); }, tickClock, startCall, pickStamp, sendStamp: k => sendStamp(k), dropStamp: k => dropStamp(k), openRoom, openWatch, enterWorld, exitWorld, runEvent, renderMe, openPage, openSheet, show, onbRender, goCreate, openStatus, setSlide: i => { si = i; onbRender(); } };
 })();

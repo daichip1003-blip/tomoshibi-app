@@ -18,9 +18,12 @@ const { chromium } = require('playwright'); const fs = require('fs'), path = req
   const pre = await p.evaluate(() => ({ marker: !!document.querySelector('.mk.me') }));
   await p.fill('#stIn', 'テスト');
   await p.evaluate(() => { window.__vib = []; window.__osc = 0; });
+  // 表情は顔パッチの画像のファイル名（…-p-<表情>.webp）で区別する
+  const exprOf = () => p.evaluate(() => { const i = document.querySelector('#stFlame .ava-p > i'); const m = i && /-p-(\w+)\.webp/.exec(i.style.backgroundImage || ''); return m ? m[1] : ''; });
+  const exprBefore = await exprOf();
   await p.click('#stGo'); await p.click('#stGo', { force: true, timeout: 500 }).catch(() => {}); // 2回押し
   await p.waitForTimeout(150); await p.screenshot({ path: OUT + '/k-150.png' });
-  const at150 = await p.evaluate(() => ({ rings: document.querySelectorAll('.kindle').length, expr: (document.querySelector('#stFlame .ava-p') || {}).className || '' }));
+  const at150 = await p.evaluate(() => ({ rings: document.querySelectorAll('.kindle').length })); const exprAt150 = await exprOf(); Object.assign(at150, { exprBefore, exprAt150, exprChanged: !!exprBefore && !!exprAt150 && exprBefore !== exprAt150 });
   await p.waitForTimeout(1050); await p.screenshot({ path: OUT + '/k-1200.png' });
   const at1200 = await p.evaluate(() => ({ lit: !!document.querySelector('.mk.me.lit'), toast: document.querySelector('#toast').classList.contains('on') ? document.querySelector('#toast').textContent : '', vib: window.__vib, osc: window.__osc }));
   // 効果音「なし」にしてもう一度

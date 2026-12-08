@@ -7,21 +7,18 @@
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const AV = window.Avatar;
-  // characters: the 3D avatar (pre-rendered strip) everywhere a face is shown; plain fire otherwise
-  const F = (c, s, face = true, o = {}) => (face && AV) ? AV.el(c, s, o) : window.Flame.el(c, s, face, o);
-  // big hero spots get the live, touchable 3D avatar (one WebGL canvas at a time)
-  const LIVE = new Set();
+  // characters: pre-rendered 3D avatar everywhere (image playback, very light)
+  const F = (c, s, face = true, o = {}) => AV.el(c, s, o);
+  // big hero spots: touchable avatar (tap = react, drag = real 3D, loaded only then)
+  const HEROES = new Set();
   function liveAv(host, c, size, o = {}) {
-    LIVE.forEach(l => { if (!l.cv.isConnected) { l.ctl.stop(); LIVE.delete(l); } });
-    if (!AV) { host.appendChild(F(c, size)); return null; }
-    const cv = document.createElement('canvas'); cv.className = 'ava-live' + (o.cls ? ' ' + o.cls : '');
-    cv.style.width = size + 'px'; cv.style.height = Math.round(size * 1.25) + 'px';
-    host.appendChild(cv);
-    const ctl = AV.mount(cv, { color: c, expr: o.expr || 'nikkori', floor: o.floor ?? 1, spark: o.spark ?? 1, frame: o.frame || 1.75, maxPixels: 200000 });
-    if (!ctl.ok) { cv.remove(); host.appendChild(F(c, size)); return null; }
-    LIVE.add({ cv, ctl }); return ctl;
+    HEROES.forEach(h => { if (!h.el.isConnected) { h.stop(); HEROES.delete(h); } });
+    const h = AV.hero(host, c, size, { expr: o.expr, rotate: !!o.rotate, cls: o.cls });
+    HEROES.add(h); return h;
   }
-  const D = window.TD, PAL = AV ? AV.PAL : window.Flame.PAL;
+  // load a script once, on demand
+  const need = (() => { const m = {}; return src => m[src] || (m[src] = new Promise((res, rej) => { const e = document.createElement('script'); e.src = src; e.async = false; e.onload = res; e.onerror = () => { delete m[src]; rej(new Error(src + ' を読み込めませんでした')); }; document.head.appendChild(e); })); })();
+  const D = window.TD, PAL = AV.PAL;
 
   // ---------- errors ----------
   const showErr = m => { const e = $('#err'); e.textContent = m; e.style.display = 'block'; clearTimeout(showErr.t); showErr.t = setTimeout(() => e.style.display = 'none', 8000); };
@@ -54,6 +51,7 @@
     mic: '<rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>',
     micoff: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M4 4l16 16"/>',
     headphones: '<path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="5" height="7" rx="2" fill="currentColor"/><rect x="16" y="14" width="5" height="7" rx="2" fill="currentColor"/>',
+    leaf: '<path d="M5 19c0-8 5-14 15-15-1 10-7 15-15 15z"/><path d="M5 19c3-4 6-7 10-10"/>', mail: '<rect x="3" y="5.5" width="18" height="13" rx="3"/><path d="M4 7.5l8 6 8-6"/>', user: '<circle cx="12" cy="8" r="4"/><path d="M4 20.5a8 8 0 0 1 16 0"/>',
     spark: '<path d="M12 3v5M12 16v5M3 12h5M16 12h5M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   };
   const ic = n => `<svg class="ic" viewBox="0 0 24 24">${IC[n] || ''}</svg>`;
@@ -95,8 +93,9 @@
   // ---------- state ----------
   const KEY = 'tomoshibi.v2';
   const genId = () => 'TMS-' + Array.from({ length: 2 }, () => String(Math.floor(1000 + Math.random() * 9000))).join('-');
-  const defaults = () => ({ onboarded: false, name: '', id: genId(), color: 'tomoshibi', lang: 'ja', status: '', statusAt: 0, points: 0, streak: 0, lastDay: '', lit: 0, joined: ['yofukashi', 'world'], msgs: {}, theme: 'night', notif: [], created: Date.now(), tr: true, seen: {}, stamps: [] });
+  const defaults = () => ({ tv: 2, onboarded: false, name: '', id: genId(), color: 'tomoshibi', lang: 'ja', status: '', statusAt: 0, points: 0, streak: 0, lastDay: '', lit: 0, joined: ['yofukashi', 'world'], msgs: {}, theme: 'auto', sfx: true, notif: [], created: Date.now(), tr: true, seen: {}, stamps: [], odaiLog: [] });
   let S; try { S = Object.assign(defaults(), JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { S = defaults(); }
+  if (S.tv !== 2) { if (S.theme === 'night') S.theme = 'auto'; S.tv = 2; }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 
   // ---------- time (JST) ----------
@@ -104,13 +103,67 @@
   const pad = n => String(n).padStart(2, '0');
   const jstStr = (sec = true) => { const d = jst(); return `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}` + (sec ? ':' + pad(d.getUTCSeconds()) : ''); };
   const dayKey = d => `${d.getUTCFullYear()}-${d.getUTCMonth() + 1}-${d.getUTCDate()}`;
-  function phase() { if (S.theme === 'day') return 'day'; if (S.theme !== 'auto') return 'night'; const h = jst().getUTCHours(); return h >= 19 || h < 5 ? 'night' : (h < 7 || h >= 17) ? 'dusk' : 'day'; }
-  function applyTheme() {
-    const p = phase();
-    if (window.World && World.ok) World.setTheme(p);
-    if (map && map.setConfigProperty) { try { map.setConfigProperty('basemap', 'lightPreset', preset()); } catch (e) {} }
+  // ---- 本物の太陽：場所と時刻から太陽の高さを計算し、時間帯（tone）を決める ----
+  const RAD = Math.PI / 180;
+  // 太陽の高さ el（度）と方位 az（北から時計回りの度、0〜360）
+  function sunPos(ms, lat, lng) {
+    const t = ms / 864e5 + 2440587.5 - 2451545.0;
+    const L = (280.46 + 0.9856474 * t) % 360, g = ((357.528 + 0.9856003 * t) % 360) * RAD;
+    const lam = (L + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) * RAD, eps = (23.439 - 4e-7 * t) * RAD;
+    const dec = Math.asin(Math.sin(eps) * Math.sin(lam)), ra = Math.atan2(Math.cos(eps) * Math.sin(lam), Math.cos(lam));
+    const ha = ((280.46061837 + 360.98564736629 * t) % 360 + lng) * RAD - ra;
+    const el = Math.asin(Math.sin(lat * RAD) * Math.sin(dec) + Math.cos(lat * RAD) * Math.cos(dec) * Math.cos(ha)) / RAD;
+    const az = (Math.atan2(-Math.sin(ha), Math.tan(dec) * Math.cos(lat * RAD) - Math.sin(lat * RAD) * Math.cos(ha)) / RAD + 360) % 360;
+    return { el, az };
   }
-  const preset = () => { const p = phase(); if (p === 'night') return 'night'; if (p === 'dusk') return jst().getUTCHours() < 12 ? 'dawn' : 'dusk'; return 'day'; };
+  const sunElev = (ms, lat, lng) => sunPos(ms, lat, lng).el;
+  const here = () => S.loc || [139.7671, 35.6812];
+  const elevNow = (ms = Date.now()) => { const [lng, lat] = here(); return sunElev(ms, lat, lng); };
+  const sunAzNow = () => { const [lng, lat] = here(); return sunPos(Date.now(), lat, lng).az; };
+  // 前後の日の出・日の入りを探す（10分刻み＋二分法、10分ごとにキャッシュ）
+  let sunC = null;
+  function sunTimes() {
+    const now = Date.now(); if (sunC && now - sunC.at < 6e5) return sunC;
+    const H0 = -0.833, f = ms => elevNow(ms) - H0;
+    const cross = (a, b) => { for (let i = 0; i < 12; i++) { const m = (a + b) / 2; if ((f(a) < 0) === (f(m) < 0)) a = m; else b = m; } return (a + b) / 2; };
+    const out = { at: now };
+    for (const dir of [1, -1]) {
+      const pre = dir > 0 ? 'next' : 'last';
+      let p = now, fp = f(p);
+      for (let k = 1; k <= 216; k++) {
+        const q = now + dir * k * 6e5, fq = f(q);
+        if ((fp < 0) !== (fq < 0)) {
+          const lo = Math.min(p, q), hi = Math.max(p, q), x = cross(lo, hi), up = f(hi) > f(lo);
+          const key = pre + (up ? 'Rise' : 'Set'); if (!out[key]) out[key] = x;
+          if (out[pre + 'Rise'] && out[pre + 'Set']) break;
+        }
+        p = q; fp = fq;
+      }
+    }
+    return (sunC = out);
+  }
+  let toneX = null; // テスト用（__T.setTone）。本番では null のまま
+  function tone() {
+    if (toneX) return toneX;
+    if (S.theme === 'night') return 'night'; if (S.theme === 'day') return 'day';
+    const e = elevNow(), rising = elevNow(Date.now() + 12e5) > e;
+    return e >= 8 ? 'day' : e >= 0 ? (rising ? 'dawn' : 'dusk') : e >= -8 ? 'blue' : 'night';
+  }
+  const phase = () => { const t = tone(); return t === 'day' ? 'day' : t === 'night' ? 'night' : 'dusk'; };
+  // 地図の lightPreset：ブルーアワーは太陽が -4° 以上なら dawn/dusk、それより低ければもう暗いので night
+  const preset = () => { const t = tone(); if (t !== 'blue') return t;
+    const e = toneX === 'blue' ? -6 : elevNow(); if (e < -4) return 'night';
+    return elevNow(Date.now() + 12e5) > elevNow() ? 'dawn' : 'dusk'; };
+  let worldNature = false;
+  function applyTheme() {
+    const t = tone();
+    $$('.scene').forEach(sc => { sc.dataset.tone = t; });
+    $$('.sb').forEach(x => { x.dataset.tone = t; });
+    document.documentElement.dataset.tone = t;
+    if (window.World && World.ok && !worldNature) World.setTheme(phase(), true);
+    if (map) styleMap();
+    updOdaiPill();
+  }
 
   // streak
   (function () { const today = dayKey(jst()), y = dayKey(new Date(jst().getTime() - 864e5)); if (S.lastDay !== today) { S.streak = S.lastDay === y ? S.streak + 1 : 1; S.lastDay = today; save(); } })();
@@ -128,6 +181,41 @@
   $('#scrim').onclick = closeSheet; $$('[data-close]').forEach(b => b.onclick = closeSheet);
   function show(id) { $$('.screen').forEach(s => s.classList.toggle('on', s.id === id)); }
 
+  // ---------- scene: 夕暮れの浮島・霧・ホタル（絵は一度描くだけ、動きは transform/opacity のみで軽い） ----------
+  const SCENE_SVG = (() => {
+    let seed = 7; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const island = (x, y, k, id) => {
+      const t = (a, b) => `${(x + a * k).toFixed(1)} ${(y + b * k).toFixed(1)}`;
+      const top = `M${t(-92, 6)} Q${t(-50, -10)} ${t(-6, -4)} Q${t(40, -12)} ${t(92, 4)}`;
+      const under = ` L${t(86, 18)} L${t(74, 42)} L${t(58, 70)} L${t(40, 88)} L${t(24, 108)} L${t(12, 126)} L${t(2, 110)} L${t(-12, 92)} L${t(-28, 74)} L${t(-46, 56)} L${t(-66, 34)} L${t(-84, 20)} Z`;
+      const ruins = `<path d="M${t(-40, -4)} V${t(-40, -56).split(' ')[1]} H${(x - 30 * k).toFixed(1)} V${(y - 4 * k).toFixed(1)} Z M${t(2, -6)} V${(y - 70 * k).toFixed(1)} H${(x + 12 * k).toFixed(1)} V${(y - 6 * k).toFixed(1)} Z M${t(24, -8)} V${(y - 52 * k).toFixed(1)} H${(x + 64 * k).toFixed(1)} V${(y - 6 * k).toFixed(1)} H${(x + 56 * k).toFixed(1)} V${(y - 38 * k).toFixed(1)} A${(12 * k).toFixed(1)} ${(12 * k).toFixed(1)} 0 0 0 ${(x + 32 * k).toFixed(1)} ${(y - 38 * k).toFixed(1)} V${(y - 7 * k).toFixed(1)} Z M${t(70, 0)} V${(y - 26 * k).toFixed(1)} H${(x + 78 * k).toFixed(1)} V${(y + 1 * k).toFixed(1)} Z"/>`;
+      let bush = ''; for (let i = 0; i < 9; i++) { const bx = -84 + i * 21 + r() * 8, by = -4 - r() * 6; bush += `<circle cx="${(x + bx * k).toFixed(1)}" cy="${(y + by * k).toFixed(1)}" r="${((5 + r() * 7) * k).toFixed(1)}"/>`; }
+      let roots = ''; for (let i = 0; i < 6; i++) { const rx = -60 + i * 22 + r() * 8, ry = 30 + i % 3 * 18; roots += `M${t(rx, ry)} q${(r() * 6 - 3) * k} ${18 * k} ${(r() * 4 - 2) * k} ${(26 + r() * 26) * k} `; }
+      return `<g class="isl-${id}"><g fill="url(#rock)">${ruins}${bush}<path d="${top}${under}"/></g><path d="${roots}" fill="none" stroke="#1A1440" stroke-width="${(1.4 * k).toFixed(1)}" opacity=".8"/><path d="${top}" fill="none" class="rim" stroke-width="${(2.2 * k).toFixed(1)}" stroke-linecap="round"/></g>`;
+    };
+    let grass = '';
+    for (let i = 0; i < 120; i++) { const x = r() * 400 - 5, h = 60 + r() * 170 * (0.4 + 0.6 * Math.abs(Math.sin(x / 60))), lean = (r() - 0.5) * 34; grass += `M${x.toFixed(1)} 850 Q${(x + lean * 0.3).toFixed(1)} ${(850 - h * 0.6).toFixed(1)} ${(x + lean).toFixed(1)} ${(850 - h).toFixed(1)} Q${(x + lean * 0.3 + 3).toFixed(1)} ${(850 - h * 0.55).toFixed(1)} ${(x + 6).toFixed(1)} 850 Z `; }
+    // a few tall reeds in front, like the first frame of a film
+    let reeds = ''; [[18, 520, 60], [34, 560, 40], [358, 600, -50]].forEach(([x, top, bend]) => { reeds += `M${x} 860 Q${x + bend * 0.2} ${(860 + top) / 2} ${x + bend} ${top} Q${x + bend * 0.25 + 4} ${(860 + top) / 2 + 20} ${x + 7} 860 Z `; });
+    return `<svg viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs><linearGradient id="rock" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="rk1"/><stop offset=".45" class="rk2"/><stop offset="1" stop-color="#0C0A26"/></linearGradient>
+      <linearGradient id="gr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="gr1"/><stop offset="1" stop-color="#07081C"/></linearGradient></defs>
+      <g class="far">${island(62, 318, 0.38, 'b')}</g>
+      <g class="near">${island(308, 168, 0.62, 'a')}</g>
+      <path d="${grass}" fill="url(#gr)"/><path d="${reeds}" fill="#06071A"/>
+    </svg>`;
+  })();
+  function scene(host, tone = 'dusk') {
+    let sc = host.querySelector(':scope>.scene');
+    if (!sc) {
+      sc = document.createElement('div'); sc.className = 'scene'; sc.setAttribute('aria-hidden', 'true');
+      let ff = ''; for (let i = 0; i < 12; i++) ff += `<i style="left:${(4 + Math.random() * 92).toFixed(1)}%;top:${(62 + Math.random() * 34).toFixed(1)}%;--t:${(5 + Math.random() * 6).toFixed(1)}s;--b:${(1.6 + Math.random() * 2.4).toFixed(1)}s;--d:${(-Math.random() * 8).toFixed(1)}s;--x:${(Math.random() * 60 - 30).toFixed(0)}px;--y:${(-20 - Math.random() * 50).toFixed(0)}px"></i>`;
+      sc.innerHTML = `<i class="sky s-dusk"></i><i class="sky s-blue"></i><i class="sky s-night"></i><i class="sky s-dawn"></i><i class="sky s-day"></i><i class="stars"></i><i class="sun"></i><div class="art">${SCENE_SVG}</div><i class="mist m1"></i><i class="mist m2"></i><div class="ffs">${ff}</div><i class="veil"></i>`;
+      host.classList.add('has-scene'); host.prepend(sc);
+    }
+    sc.dataset.tone = tone; return sc;
+  }
+
   // ---------- splash ----------
   function splash() {
     liveAv($('#spF'), 'tomoshibi', 170, { expr: 'kirakira' });
@@ -143,6 +231,10 @@
   let si = 0;
   function onbRender() {
     const s = SLIDES[si], hero = $('#onbHero'); $('#onbProg').style.width = ((si + 1) / 3 * 66) + '%';
+    scene($('#onb'), tone());
+    const sb = $('#onbStory');
+    if (!sb.children.length) SLIDES.forEach((x, i) => { const b = document.createElement('button'); b.className = 'sb'; b.dataset.tone = tone(); b.setAttribute('aria-label', (i + 1) + '枚目'); b.innerHTML = `<i class="sky"></i><svg viewBox="0 0 96 54"><path d="M50 22q10-4 22-1t18 3l-3 4-6 8-7 9-3 6-3-6-6-8-7-6-6-5z" fill="#140F34"/><path d="M58 21v-9h3v9zm9 0v-13h3v13zm6 1v-7h3v7z" fill="#140F34"/><path d="M0 54V44q20-4 48-3t48 3v10z" fill="#0A0A22"/></svg><b>${i + 1}</b>`; b.onclick = () => { if (si === i) return; V(8); si = i; onbRender(); }; sb.appendChild(b); });
+    [...sb.children].forEach((b, i) => b.classList.toggle('on', i === si));
     const txt = $('#onbTxt'); txt.classList.add('swap');
     setTimeout(() => { txt.querySelector('h2').innerHTML = s.h; txt.querySelector('p').innerHTML = s.p; txt.classList.remove('swap'); }, 180);
     hero.innerHTML = '<i class="pedestal"></i>';
@@ -166,7 +258,7 @@
   // ---------- create avatar ----------
   let crColor = S.color || 'tomoshibi', crLang = S.lang || 'ja', crLive = null;
   function goCreate() {
-    show('create');
+    show('create'); scene($('#create'), tone());
     const sw = $('#crSw'); sw.innerHTML = '';
     Object.entries(PAL).forEach(([k, p]) => { const b = document.createElement('button'); b.className = 'sw' + (k === crColor ? ' on' : ''); b.style.setProperty('--c', `radial-gradient(circle at 35% 30%, rgb(${p.core.map(x => x * 255 | 0)}), rgb(${p.mid.map(x => x * 255 | 0)}) 55%, rgb(${p.edge.map(x => x * 255 | 0)}))`); b.innerHTML = `<i></i>${p.name}`; b.onclick = () => { crColor = k; V(10); goCreateUpd(); }; sw.appendChild(b); });
     const lg = $('#crLang'); lg.innerHTML = ''; D.LANGS.forEach(l => { const c = document.createElement('button'); c.className = 'chip' + (l.id === crLang ? ' on' : ''); c.textContent = l.name; c.onclick = () => { crLang = l.id; V(8); [...lg.children].forEach(x => x.classList.toggle('on', x === c)); }; lg.appendChild(c); });
@@ -174,7 +266,7 @@
     goCreateUpd();
   }
   function goCreateUpd() {
-    const f = $('#crFlame'); if (crLive && f.contains(crLive.cv)) { crLive.ctl.setColor(crColor); crLive.ctl.react('kirakira'); } else { f.innerHTML = ''; const ctl = liveAv(f, crColor, 168); crLive = ctl ? { ctl, cv: f.querySelector('canvas') } : null; }
+    const f = $('#crFlame'); if (crLive && f.contains(crLive.el)) { crLive.setColor(crColor); crLive.react('kirakira'); } else { f.innerHTML = ''; crLive = liveAv(f, crColor, 168, { rotate: true }); }
     const p = PAL[crColor]; $('#crGlow').style.setProperty('--gc', `rgba(${p.mid.map(x => x * 255 | 0)},.4)`);
     [...$('#crSw').children].forEach((b, i) => b.classList.toggle('on', Object.keys(PAL)[i] === crColor));
   }
@@ -182,60 +274,206 @@
   $('#crGo').onclick = () => { S.name = $('#crName').value.trim().slice(0, 12); S.color = crColor; S.lang = crLang; S.onboarded = true; save(); V(20); openStatus(true); };
 
   // ---------- status (required) ----------
-  let stRequired = false;
-  function openStatus(required) {
-    stRequired = !!required; $('#statusScr').classList.add('on');
-    $('#stClose').style.visibility = stRequired ? 'hidden' : 'visible';
-    const f = $('#stFlame'); f.innerHTML = ''; liveAv(f, S.color, 136, { expr: 'hatena', floor: 0 });
-    const ch = $('#stChips'); ch.innerHTML = ''; D.SUGGEST.forEach(s => { const c = document.createElement('button'); c.className = 'chip'; c.textContent = s; c.onclick = () => { $('#stIn').value = s; upd(); V(8); }; ch.appendChild(c); });
-    const inp = $('#stIn'); inp.value = stRequired ? '' : (S.status || '');
-    const upd = () => { const v = inp.value.trim(); $('#stCt').textContent = inp.value.length + '/20'; $('#stGo').disabled = !v; $('#stBub').textContent = v; $('#stBub').classList.toggle('on', !!v); [...ch.children].forEach(c => c.classList.toggle('on', c.textContent === v)); };
-    inp.oninput = upd; upd();
+  let stRequired = false, stHero = null;
+  // 今夜のお題：12時に切り替わる「夜の番号」と、48個を17ずつ進めて決める（2夜続けて同じにならない）
+  const nightNum = (ms = Date.now()) => { const d = new Date(ms - 12 * 3600e3); return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); };
+  const odaiAt = (ms = Date.now()) => { const n = nightNum(ms), N = D.ODAI.length, i = ((n * 17) % N + N) % N, o = D.ODAI[i]; return { n, i, q: o[0], eg: o.slice(1) }; };
+  let odaiOn = false, odaiFix;
+  const odaiNow = () => { if (odaiFix === undefined) return odaiAt(); const o = D.ODAI[odaiFix]; return { n: nightNum(), i: odaiFix, q: o[0], eg: o.slice(1) }; };
+  function renderOdai(i) {
+    if (i !== undefined) odaiFix = i;
+    const o = odaiNow(), done = !!(S.odai && S.odai.n === o.n), b = $('#stOdai');
+    b.innerHTML = `<i class="od-ic">${ic(done ? 'check' : 'moon')}</i><span class="od-t"><small>${done ? '今夜のお題 ・ こたえた夜' : '今夜のお題'}</small><b>${esc(o.q)}</b></span><span class="od-go">${odaiOn ? 'えらび中' : 'こたえる'}</span>`;
+    b.classList.toggle('on', odaiOn);
   }
+  // 入力欄の下のチップ：お題モードでは答えの例を先に
+  function fillChips() {
+    const o = odaiNow(), ch = $('#stChips'), inp = $('#stIn'); ch.innerHTML = '';
+    (odaiOn ? [...o.eg, ...D.SUGGEST.slice(0, 4)] : D.SUGGEST).forEach(s => { const c = document.createElement('button'); c.className = 'chip'; c.textContent = s; c.onclick = () => { inp.value = s; stUpd(); V(8); }; ch.appendChild(c); });
+    inp.placeholder = odaiOn ? `例：${o.eg[0]}` : '例：夜勤明けのコーヒー';
+    stUpd();
+  }
+  function stUpd() { const inp = $('#stIn'), v = inp.value.trim(); $('#stCt').textContent = inp.value.length + '/20'; $('#stGo').disabled = !v; $('#stBub').textContent = v; $('#stBub').classList.toggle('on', !!v); [...$('#stChips').children].forEach(c => c.classList.toggle('on', c.textContent === v)); }
+  function openStatus(required, opt = {}) {
+    stRequired = !!required; $('#statusScr').classList.add('on'); scene($('#statusScr'), tone());
+    $('#stClose').style.visibility = stRequired ? 'hidden' : 'visible';
+    const f = $('#stFlame'); f.innerHTML = ''; stHero = liveAv(f, S.color, 136, { expr: 'hatena', floor: 0 });
+    odaiOn = !!opt.odai; odaiFix = undefined; renderOdai();
+    const inp = $('#stIn'); inp.value = stRequired || odaiOn ? '' : (S.status || '');
+    inp.oninput = stUpd; fillChips();
+  }
+  $('#stOdai').onclick = () => { odaiOn = !odaiOn; V(8); renderOdai(); fillChips(); if (odaiOn) $('#stIn').focus(); };
   $('#stClose').onclick = () => { if (!stRequired) $('#statusScr').classList.remove('on'); };
   $('#stGo').onclick = async () => {
-    const v = $('#stIn').value.trim(); if (!v) return;
-    S.status = v; S.statusAt = Date.now(); S.lit++; save(); V([20, 40, 60]);
-    const wasReq = stRequired;
+    const v = $('#stIn').value.trim(); if (!v || $('#stGo').disabled) return;
+    $('#stGo').disabled = true; // 2回押し防止（次に開いたときに stUpd() で戻る）
+    S.status = v; S.statusAt = Date.now(); S.lit++; save(); V([12, 70, 24]); // やさしい「とくん」
+    try { stHero && stHero.setExpr && stHero.setExpr('kirakira'); } catch (e) {}
+    const r = $('#stFlame').getBoundingClientRect(); kindle(r.left + r.width / 2, r.top + r.height * 0.55); chime();
+    await sleep(420); // 輪が広がるのを見せてから閉じる
+    const wasReq = stRequired, wasOdai = odaiOn;
+    if (wasOdai) { const o = odaiAt(); S.odai = { n: o.n, a: v }; S.odaiLog = [{ n: o.n, q: o.q, a: v }, ...(S.odaiLog || []).filter(x => x.n !== o.n)].slice(0, 30); S.odaiSeen = o.n; save(); }
     $('#statusScr').classList.remove('on');
     if (wasReq) { await enterHome(); }
-    updateMe(); addPts(10);
-    toast('あなたの灯がともりました', S.color);
+    updateMe(); glowMe(); addPts(10);
+    toast(wasOdai ? '今夜のことばで、灯がともりました' : 'あなたの灯がともりました', S.color);
+    if (wasOdai) { odaiOn = false; updOdaiPill(); }
   };
 
   // ---------- home / map ----------
-  let map = null, me = [139.7671, 35.6812], meMarker = null, nearMarkers = [], homeReady = false;
-  const STEP = 0.004, snap = v => Math.round(v / STEP) * STEP;
+  let map = null, me = S.loc ? S.loc.slice() : [139.7671, 35.6812], meMarker = null, nearMarkers = [], homeReady = false;
+  // 位置のぼかし：本当の位置を中心とした直径約400mの円の中のランダムな点に置く（端末の中だけで計算、日ごとに変わる）
+  function blur(lng, lat) {
+    const today = dayKey(jst());
+    if (!S.fuzz || S.fuzz.d !== today) { const a = Math.random() * Math.PI * 2, r = 200 * Math.sqrt(Math.random()); S.fuzz = { d: today, x: Math.cos(a) * r, y: Math.sin(a) * r }; save(); }
+    return [lng + S.fuzz.x / (111320 * Math.cos(lat * Math.PI / 180)), lat + S.fuzz.y / 110540];
+  }
   async function locate() {
     if (!navigator.geolocation) return;
-    await new Promise(r => navigator.geolocation.getCurrentPosition(p => { me = [snap(p.coords.longitude), snap(p.coords.latitude)]; r(); }, () => r(), { timeout: 6000, maximumAge: 300000 }));
+    await new Promise(r => navigator.geolocation.getCurrentPosition(p => { me = blur(p.coords.longitude, p.coords.latitude); S.loc = me.map(v => +v.toFixed(3)); sunC = null; save(); placeName(); r(); }, () => r(), { timeout: 6000, maximumAge: 300000 }));
   }
   async function enterHome() {
     show('home'); applyTheme();
     if (homeReady) return; homeReady = true;
     renderMeBits();
-    await Promise.race([locate(), sleep(2500)]);
-    initMap(); startWatchers();
+    await Promise.race([locate(), sleep(2500)]); tickClock(true); applyTheme();
+    initMap(); startWatchers(); setTimeout(updOdaiPill, 1200);
   }
+  // 町の名前（ぼかした位置で一度だけ調べる。失敗したら出さない）
+  async function placeName() {
+    if (S.place && S.place.k === S.loc.join()) return;
+    try {
+      const r = await fetch(`https://api.mapbox.com/search/geocode/v6/reverse?longitude=${S.loc[0]}&latitude=${S.loc[1]}&types=place,locality&language=ja&access_token=${MAPBOX_TOKEN}`);
+      const j = await r.json(); const f = j.features && j.features[0];
+      if (f) { S.place = { k: S.loc.join(), n: f.properties.name }; save(); tickClock(true); }
+    } catch (e) {}
+  }
+  const is3d = () => S.map3d !== false;
+  // 3D：夕方・夜明け・ブルーアワーは太陽の方角（10°単位）を向く。毎分は動かさない（VIEW を使うときだけ決まる）
+  const VIEW = () => { if (!is3d()) return { center: me, zoom: 15.1, pitch: 0, bearing: 0 };
+    const t = tone(), b = ['dawn', 'dusk', 'blue'].includes(t) ? Math.round(sunAzNow() / 10) * 10 : -18;
+    return { center: me, zoom: 15.2, pitch: 62, bearing: ((b + 540) % 360) - 180 }; };
   function initMap() {
     const el = $('#map');
     if (!window.mapboxgl) { el.classList.add('nomap'); el.dataset.msg = '地図を読み込めませんでした。通信を確認して開き直してください。'; return; }
     try {
       mapboxgl.accessToken = MAPBOX_TOKEN;
-      map = new mapboxgl.Map({ container: 'map', style: 'mapbox://styles/mapbox/standard', center: me, zoom: 15.3, pitch: 58, bearing: -18, language: 'ja', projection: 'globe',
-        config: { basemap: { lightPreset: preset(), showPointOfInterestLabels: true, showTransitLabels: true } }, attributionControl: false, logoPosition: 'top-left' });
+      // 最初の1回だけ、真上から地図に降りてくる（3Dのとき。動きを減らす設定の人にはしない）
+      const descend = is3d() && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+      lastPreset = preset(); lastMapKey = '';
+      map = new mapboxgl.Map(Object.assign({ container: 'map', style: 'mapbox://styles/mapbox/standard', language: 'ja', projection: 'globe', antialias: true,
+        config: { basemap: Object.assign({ lightPreset: lastPreset, showPointOfInterestLabels: false, showTransitLabels: false, showPedestrianRoads: false, show3dObjects: false }, mapColors()) }, attributionControl: false, logoPosition: 'top-left' }, descend ? Object.assign({}, VIEW(), { pitch: 0, zoom: 13.8 }) : VIEW()));
       map.addControl(new mapboxgl.AttributionControl({ compact: true }), 'top-left');
-      map.on('style.load', () => { try { map.setConfigProperty('basemap', 'lightPreset', preset()); } catch (e) {} });
-      map.on('load', () => { placeMarkers(); });
+      map.on('style.load', () => { lastPreset = ''; lastMapKey = ''; addMapLayers(); styleMap(); });
+      map.on('load', () => { placeMarkers(); if (descend) map.easeTo(Object.assign(VIEW(), { duration: 2200 })); });
       map.on('error', e => { if (e && e.error && /401|403|token/i.test(String(e.error.message || e.error.status))) showErr('地図のトークンを確認してください'); });
     } catch (e) { el.classList.add('nomap'); el.dataset.msg = 'この端末では地図を表示できませんでした。'; }
   }
+  // 夜は紺の大地に金の道・青い川。昼は淡い色。地形（山・谷）は本物のデータに従う
+  function mapColors() {
+    return tone() === 'day'
+      ? { colorLand: '#EEF0F7', colorWater: '#A9D0F2', colorGreenspace: '#D9EDD9', colorRoads: '#FFFFFF', colorTrunks: '#FFF0D2', colorMotorways: '#FFE2B0' }
+      : { colorLand: '#1A2148', colorWater: '#163A78', colorGreenspace: '#1B2A50', colorRoads: '#3B3766', colorTrunks: '#5C4C72', colorMotorways: '#6E5670' };
+  }
+  const ROAD = ['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'street', 'street_limited'];
+  const Z = (a, b, c) => ['interpolate', ['exponential', 1.5], ['zoom'], 10, a, 14, b, 18, c];
+  // 時間帯ごとの地図の色（表は1つ）。k＝光（道・岸・台地の灯の強さ）。hill＝[影, 明かり, アクセント, 強さ]
+  // （v3.9.0 では colorWater などの config が効かない可能性が高いので、水・緑・地面の色合いは自前のレイヤーで塗る）
+  const MAPT = {
+    day: { k: 0, tint: ['#FFFFFF', 0], water: '#9CC6EC', green: ['#CFE6CF', 0.5], hill: ['#7D8AA8', '#FFFFFF', '#B9C2DA', 0.5], shore: '#CFE7FA',
+      fog: { color: '#D6E6F8', 'high-color': '#4F8FE6', 'space-color': '#9EC4F2', 'horizon-blend': 0.08, 'star-intensity': 0, range: [1, 12] } },
+    dawn: { k: 0.25, tint: ['#2A2E6A', 0.12], water: '#7FA6D6', green: ['#9DB596', 0.35], hill: ['#4A3A6A', '#FFD9B8', '#7A6A9A', 0.7], shore: '#CFE7FA',
+      fog: { color: '#F2D3C8', 'high-color': '#8A9BE0', 'space-color': '#3B4A9A', 'horizon-blend': 0.18, 'star-intensity': 0.1, range: [0.8, 10] } },
+    dusk: { k: 0.4, tint: ['#2A2E6A', 0.18], water: '#6E88C8', green: ['#8FA38A', 0.3], hill: ['#3A2A5A', '#FFC9A0', '#6A5A8A', 0.7], shore: '#CFE7FA',
+      fog: { color: '#F0B8A0', 'high-color': '#6A5BC0', 'space-color': '#1E1E5C', 'horizon-blend': 0.2, 'star-intensity': 0.2, range: [0.8, 9] } },
+    blue: { k: 0.75, tint: ['#141A44', 0.3], water: '#1B3A78', green: ['#1E2E52', 0.45], hill: ['#060A24', '#4A54A0', '#18204E', 0.55], shore: '#2E5FA8',
+      fog: { color: '#4A5A9E', 'high-color': '#22307A', 'space-color': '#0C1236', 'horizon-blend': 0.18, 'star-intensity': 0.45, range: [0.8, 9] } },
+    night: { k: 1, tint: ['#0E1438', 0.4], water: '#0E2E6A', green: ['#1A2A4A', 0.5], hill: ['#04061A', '#3E4686', '#141A44', 0.45], shore: '#2E5FA8',
+      fog: { color: '#1A1E4A', 'high-color': '#0E1438', 'space-color': '#050818', 'horizon-blend': 0.12, 'star-intensity': 0.75, range: [0.8, 9] } },
+  };
+  // 道は3段階（大：高速・幹線、中：主要道、小：生活道）。match を zoom の interpolate の出力に入れる
+  const RM = (a, b, c) => ['match', ['get', 'class'], ['motorway', 'trunk'], a, ['primary', 'secondary'], b, c];
+  const RZ = (a, b, c) => ['interpolate', ['exponential', 1.5], ['zoom'], 10, RM(a[0], b[0], c[0]), 14, RM(a[1], b[1], c[1]), 18, RM(a[2], b[2], c[2])];
+  const SHORE = 1; // 岸の浅瀬の帯の向き（帯が陸の側に出ていたら -1 にする）
+  // 山の陰の光の向き：夜は 315（月の代わりに、起伏がいちばん読みやすい向き）、ほかは本物の太陽の方位（5°単位）
+  const hillDir = t => t === 'night' ? 315 : (Math.round(sunAzNow() / 5) * 5) % 360;
+  function addMapLayers() {
+    if (!map || map.getSource('tm-streets')) return;
+    try {
+      map.addSource('tm-dem', { type: 'raster-dem', url: 'mapbox://mapbox.mapbox-terrain-dem-v1', tileSize: 512, maxzoom: 14 });
+      map.addSource('tm-streets', { type: 'vector', url: 'mapbox://mapbox.mapbox-streets-v8' });
+      const M0 = MAPT[tone()] || MAPT.night;
+      // 地面の色合い（夜は紺に寄せる）→ 水 → 緑 → 山の陰。足した順に重なる（すべて slot bottom）
+      map.addLayer({ id: 'tm-tint', type: 'background', slot: 'bottom', paint: { 'background-color': M0.tint[0], 'background-opacity': M0.tint[1] } });
+      map.addLayer({ id: 'tm-water', type: 'fill', source: 'tm-streets', 'source-layer': 'water', slot: 'bottom', paint: { 'fill-color': M0.water, 'fill-emissive-strength': 0.6 * M0.k } });
+      map.addLayer({ id: 'tm-green', type: 'fill', source: 'tm-streets', 'source-layer': 'landuse', slot: 'bottom', filter: ['match', ['get', 'class'], ['park', 'grass', 'wood', 'pitch', 'cemetery', 'scrub'], true, false], paint: { 'fill-color': M0.green[0], 'fill-opacity': M0.green[1] } });
+      map.addLayer({ id: 'tm-hill', type: 'hillshade', source: 'tm-dem', slot: 'bottom', paint: { 'hillshade-exaggeration': M0.hill[3], 'hillshade-shadow-color': M0.hill[0], 'hillshade-highlight-color': M0.hill[1], 'hillshade-accent-color': M0.hill[2], 'hillshade-illumination-direction': hillDir(tone()), 'hillshade-illumination-anchor': 'map' } });
+      const road = ['match', ['get', 'class'], ROAD, true, false];
+      const L = (id, layer, filter, paint, layout) => map.addLayer({ id, type: 'line', source: 'tm-streets', 'source-layer': layer, slot: 'middle', filter, layout: Object.assign({ 'line-cap': 'round', 'line-join': 'round' }, layout || {}), paint: Object.assign({ 'line-emissive-strength': 1 }, paint) });
+      // 立体感：建物を一軒ずつではなく、低く丸めた「もっこりした台地」として盛り上げる（3Dのときだけ）
+      const MH = ['min', ['*', ['coalesce', ['get', 'height'], 8], 0.45], 26];
+      map.addLayer({ id: 'tm-mass', type: 'fill-extrusion', source: 'tm-streets', 'source-layer': 'building', slot: 'middle', minzoom: 13, filter: ['!=', ['get', 'underground'], 'true'],
+        layout: { 'fill-extrusion-edge-radius': 0.6, visibility: is3d() ? 'visible' : 'none' },
+        paint: { 'fill-extrusion-color': massColor(), 'fill-extrusion-height': ['interpolate', ['linear'], ['zoom'], 13, 0, 14.5, MH], 'fill-extrusion-base': 0, 'fill-extrusion-opacity': 0.96, 'fill-extrusion-vertical-gradient': true,
+          'fill-extrusion-ambient-occlusion-intensity': 0.45, 'fill-extrusion-ambient-occlusion-radius': 6, 'fill-extrusion-flood-light-color': '#FFB86A', 'fill-extrusion-flood-light-intensity': 0.35, 'fill-extrusion-flood-light-ground-radius': 14, 'fill-extrusion-flood-light-wall-radius': 6, 'fill-extrusion-emissive-strength': 0.25, 'fill-extrusion-rounded-roof': true } });
+      // 岸の内側の浅瀬の明るい帯 → 岸の細い光
+      L('tm-water-shore', 'water', ['all'], { 'line-color': M0.shore, 'line-width': Z(1, 4, 10), 'line-blur': Z(1, 3, 8), 'line-opacity': 0.5, 'line-offset': ['interpolate', ['linear'], ['zoom'], 12, 0.5 * SHORE, 15, 2 * SHORE, 18, 5 * SHORE] });
+      L('tm-water-glow', 'water', ['all'], { 'line-color': '#4FA8FF', 'line-width': Z(0.8, 2, 5), 'line-blur': Z(0.8, 2, 4), 'line-opacity': 0.55 * M0.k });
+      L('tm-river-glow', 'waterway', ['match', ['get', 'class'], ['river', 'canal', 'stream'], true, false], { 'line-color': '#5AB4FF', 'line-width': Z(2, 6, 16), 'line-blur': Z(2, 5, 12), 'line-opacity': 0.75 });
+      // 道の光は3段階：大きな道ほど太く明るい金、生活道は控えめ
+      L('tm-road-glow', 'road', road, { 'line-color': RM('#FFB65A', '#FFAE4A', '#E59A50'), 'line-width': RZ([3, 10, 28], [2, 7, 20], [0, 3, 10]), 'line-blur': Z(2, 6, 18), 'line-opacity': ['*', M0.k, RM(0.55, 0.42, 0.18)] });
+      L('tm-road-core', 'road', road, { 'line-color': RM('#FFE3A8', '#FFD58A', '#D9B47A'), 'line-width': RZ([0.8, 2, 4.5], [0.5, 1.4, 3.2], [0.2, 0.6, 1.6]), 'line-opacity': ['*', M0.k, RM(0.95, 0.85, 0.45)] });
+      L('tm-road-dots', 'road', ['match', ['get', 'class'], ['motorway', 'trunk'], true, false], { 'line-color': '#FFF4D8', 'line-width': Z(0.8, 2.2, 4.5), 'line-dasharray': [0.05, 3.2], 'line-opacity': 0.95 * M0.k });
+      // 自分のまわり約400m（直径）の光の円
+      map.addSource('tm-me', { type: 'geojson', data: meDisk() });
+      map.addLayer({ id: 'tm-me-fill', type: 'fill', source: 'tm-me', slot: 'middle', paint: { 'fill-color': '#FFD27A', 'fill-opacity': 0.13, 'fill-emissive-strength': 1 } });
+      map.addLayer({ id: 'tm-me-glow', type: 'line', source: 'tm-me', slot: 'middle', paint: { 'line-color': '#FFD27A', 'line-width': 7, 'line-blur': 7, 'line-opacity': 0.55, 'line-emissive-strength': 1 } });
+      map.addLayer({ id: 'tm-me-line', type: 'line', source: 'tm-me', slot: 'middle', paint: { 'line-color': '#FFE7AE', 'line-width': 1.4, 'line-opacity': 0.9, 'line-emissive-strength': 1 } });
+      setTerrain();
+    } catch (e) { console.warn(e); }
+  }
+  function massColor() {
+    const H = ['min', ['*', ['coalesce', ['get', 'height'], 8], 0.45], 26];
+    const t = tone();
+    return t === 'day' ? ['interpolate', ['linear'], H, 0, '#E9EAF4', 26, '#FFFFFF'] : t === 'dawn' || t === 'dusk' ? ['interpolate', ['linear'], H, 0, '#5A4E7E', 26, '#8E7EA8'] : ['interpolate', ['linear'], H, 0, '#1E2557', 26, '#3A4288'];
+  }
+  function meDisk() {
+    const R = 200, ring = []; for (let i = 0; i <= 72; i++) { const a = i / 72 * Math.PI * 2; ring.push([me[0] + Math.cos(a) * R / (111320 * Math.cos(me[1] * RAD)), me[1] + Math.sin(a) * R / 110540]); }
+    return { type: 'Feature', geometry: { type: 'Polygon', coordinates: [ring] } };
+  }
+  function setTerrain() { if (!map || !map.setTerrain) return; try { map.setTerrain(is3d() ? { source: 'tm-dem', exaggeration: 1.6 } : null); if (map.getLayer('tm-mass')) map.setLayoutProperty('tm-mass', 'visibility', is3d() ? 'visible' : 'none'); } catch (e) {} }
+  // lightPreset は値が変わったときだけ設定する
+  let lastPreset = '', lastMapKey = '';
+  function setPreset() { const p = preset(); if (p === lastPreset || !map.setConfigProperty) return; lastPreset = p; try { map.setConfigProperty('basemap', 'lightPreset', p); } catch (e) {} }
+  // MAPT の表から地図の色を作る。applyTheme() は毎分呼ばれるので、時間帯・山の陰の向き・2D/3D が同じなら何もしない
+  function styleMap() {
+    if (!map || !map.getLayer || !map.getLayer('tm-road-glow')) return;
+    setPreset();
+    const t = tone(), M = MAPT[t] || MAPT.night, k = M.k, hd = hillDir(t), key = t + '|' + hd + '|' + is3d();
+    if (key === lastMapKey) return; lastMapKey = key;
+    const P = (id, p, v) => { if (map.getLayer(id)) map.setPaintProperty(id, p, v); };
+    try {
+      Object.entries(mapColors()).forEach(([a, v]) => map.setConfigProperty('basemap', a, v));
+      P('tm-tint', 'background-color', M.tint[0]); P('tm-tint', 'background-opacity', M.tint[1]);
+      P('tm-water', 'fill-color', M.water); P('tm-water', 'fill-emissive-strength', 0.6 * k);
+      P('tm-green', 'fill-color', M.green[0]); P('tm-green', 'fill-opacity', M.green[1]);
+      P('tm-hill', 'hillshade-shadow-color', M.hill[0]); P('tm-hill', 'hillshade-highlight-color', M.hill[1]); P('tm-hill', 'hillshade-accent-color', M.hill[2]); P('tm-hill', 'hillshade-exaggeration', M.hill[3]);
+      P('tm-hill', 'hillshade-illumination-direction', hd);
+      P('tm-water-shore', 'line-color', M.shore);
+      P('tm-water-glow', 'line-opacity', 0.55 * k); P('tm-river-glow', 'line-opacity', 0.75 * k);
+      P('tm-road-glow', 'line-opacity', ['*', k, RM(0.55, 0.42, 0.18)]); P('tm-road-core', 'line-opacity', ['*', k, RM(0.95, 0.85, 0.45)]); P('tm-road-dots', 'line-opacity', 0.95 * k);
+      if (map.getLayer('tm-mass')) { P('tm-mass', 'fill-extrusion-color', massColor()); P('tm-mass', 'fill-extrusion-flood-light-intensity', 0.35 * k); P('tm-mass', 'fill-extrusion-emissive-strength', 0.25 * k); }
+      map.setFog(Object.assign({}, M.fog));
+    } catch (e) {}
+  }
+  $('#dimBtn').onclick = () => { S.map3d = !is3d(); save(); V(10); $('#dimBtn').textContent = is3d() ? '2D' : '3D'; setTerrain(); styleMap(); map && map.easeTo(Object.assign(VIEW(), { duration: 900 })); };
+  $('#dimBtn').textContent = is3d() ? '2D' : '3D';
   function marker(status, color, mine) {
     const e = document.createElement('div'); e.className = 'mk' + (mine ? ' me' : '');
     e.innerHTML = `<div class="mk-b">${esc(status)}</div>`;
-    const f = F(color, mine ? 62 : 44); e.appendChild(f);
+    const f = F(color, mine ? 50 : 31); e.appendChild(f);
     const s = document.createElement('i'); s.className = 'mk-s'; e.appendChild(s);
-    if (mine) e.insertAdjacentHTML('beforeend', '<i class="ring"></i><i class="ring r2"></i>');
+    if (mine) e.insertAdjacentHTML('beforeend', '<i class="ring"></i><i class="ring r2"></i><i class="disk-l">約400m</i>');
     return e;
   }
   function placeMarkers() {
@@ -249,7 +487,9 @@
     if (meMarker) meMarker.remove();
     const el = marker(S.status, S.color, true); let taps = [];
     el.onclick = ev => { ev.stopPropagation(); const now = Date.now(); taps = taps.filter(t => now - t < 900); taps.push(now); if (taps.length >= 3) { taps = []; V([60, 80, 60]); openSheet('sSos'); } else { V(10); el.classList.remove('ping'); void el.offsetWidth; el.classList.add('ping'); } };
+    if (Date.now() - litAt < 4000) el.classList.add('lit', 'ping'); // 灯した直後に地図ができた（初回）
     meMarker = new mapboxgl.Marker({ element: el, anchor: 'bottom' }).setLngLat(me).addTo(map);
+    if (map.getSource && map.getSource('tm-me')) map.getSource('tm-me').setData(meDisk());
     $('#nearTxt').textContent = `近くに ${D.NEARBY.length} の灯`;
     renderStamps();
   }
@@ -269,21 +509,50 @@
     renderMeBits();
   }
   function renderMeBits() {
-    const mb = $('#meBtn'); if (mb && (!mb.dataset.c || mb.dataset.c !== S.color)) { mb.innerHTML = ''; mb.appendChild(F(S.color, 58, true, { bust: true })); mb.dataset.c = S.color; }
     const lo = $('#lightOrb'); if (lo && lo.dataset.c !== S.color && homeReady) { lo.innerHTML = ''; lo.appendChild(F(S.color, 60)); lo.dataset.c = S.color; }
     if ($('#me').classList.contains('on')) renderMe();
   }
-  $('#meBtn').onclick = () => { renderMe(); openPage('me'); };
+  $('#goMe').onclick = () => { renderMe(); openPage('me'); };
+  $('#goLetter').onclick = () => openSheet('sLetter');
   $('#bellBtn').onclick = () => { renderNotif(); $('#bellBadge').classList.remove('on'); openSheet('sNotif'); };
   $('#watchBtn').onclick = () => { openWatch('sports'); };
-  $('#locBtn').onclick = () => { V(10); map && map.flyTo({ center: me, zoom: 15.3, pitch: 58, bearing: -18, duration: 1400 }); };
+  $('#locBtn').onclick = () => { V(10); map && map.flyTo(Object.assign(VIEW(), { duration: 1400 })); };
   $('#goLight').onclick = () => openStatus(false);
+  // ホームの「今夜のお題」ピル：夜だけ・1晩に1回（開いたら、答えなくてもその夜はもう出さない）
+  function updOdaiPill() {
+    const p = $('#odaiPill'); if (!p) return; const o = odaiAt();
+    const on = homeReady && tone() !== 'day' && S.odaiSeen !== o.n && !(S.odai && S.odai.n === o.n);
+    if (on && p.dataset.n !== String(o.n)) { $('#odaiQ').textContent = o.q; p.dataset.n = o.n; }
+    p.classList.toggle('on', on);
+  }
+  $('#odaiPill').onclick = () => { const o = odaiAt(); S.odaiSeen = o.n; save(); updOdaiPill(); V(8); openStatus(false, { odai: true }); };
   $('#goRooms').onclick = () => { renderRooms(); openPage('rooms'); };
   $('#goWorld').onclick = () => enterWorld();
   $('#worldFromRooms').onclick = () => { closePage(); enterWorld(); };
 
   // clock
-  setInterval(() => { $('#clk').textContent = jstStr(); $('#wSub').textContent = jstStr(false) + ' JST'; const d = jst(); if (d.getUTCSeconds() === 0) { applyTheme(); eventCheck(d); } updateCountdowns(); }, 1000);
+  // 丸い時計：まんなかに時刻、まわりの輪は「日の入り→日の出」（昼は「日の出→日の入り」）の進み具合
+  const hm = ms => { const d = new Date(ms); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+  const tzName = (() => { try { const p = new Intl.DateTimeFormat('ja-JP', { timeZoneName: 'long' }).formatToParts(new Date()).find(x => x.type === 'timeZoneName'); return p ? p.value.replace('標準時', '時間').replace('夏時間', '時間') : ''; } catch (e) { return ''; } })();
+  let lastMin = -1;
+  function tickClock(force) {
+    const n = new Date(), m = n.getHours() * 60 + n.getMinutes();
+    $('#wSub').textContent = hm(n);
+    if (m === lastMin && !force) return; lastMin = m;
+    $('#clkH').textContent = pad(n.getHours()); $('#clkM').textContent = pad(n.getMinutes());
+    $('#clkPlace').textContent = [S.place && S.place.n, tzName].filter(Boolean).join('・');
+    const st = sunTimes(), night = st.lastSet && (!st.lastRise || st.lastSet > st.lastRise);
+    const a0 = night ? st.lastSet : st.lastRise, a1 = night ? st.nextRise : st.nextSet;
+    const f = a0 && a1 ? Math.min(1, Math.max(0, (n - a0) / (a1 - a0))) : 0.5;
+    $('#dialArc').style.strokeDasharray = `${(f * 100).toFixed(2)} 100`;
+    const ang = (f * 360 - 90) * RAD; $('#dialDot').setAttribute('cx', (100 + 88 * Math.cos(ang)).toFixed(1)); $('#dialDot').setAttribute('cy', (100 + 88 * Math.sin(ang)).toFixed(1));
+    $('#dial').classList.toggle('day', !night);
+    $('#dialR').innerHTML = `<span>${night ? '夜明け' : '日の入り'}${ic(night ? 'sun' : 'moon')}</span><b>${a1 ? hm(a1) : '--:--'}</b>`;
+    const ev = D.EVENTS.map(e => ({ e, ms: nextAt(e) })).sort((x, y) => x.ms - y.ms)[0];
+    $('#dialL').innerHTML = ev ? `<span>${ev.e.name.slice(0, 6)}${ic('spark')}</span><b>${hm(Date.now() + ev.ms)}</b>` : '';
+  }
+  setTimeout(() => tickClock(true), 0);
+  setInterval(() => { if (!document.hidden) tickClock(); const d = jst(); if (d.getUTCSeconds() === 0) { applyTheme(); eventCheck(d); } updateCountdowns(); }, 1000);
 
   // simulated "見てるよ" from others
   function startWatchers() {
@@ -299,23 +568,24 @@
 
   // ---------- world ----------
   let worldInit = false, inWorld = false;
-  const DCOUNT = () => { const o = id => (D.ROOMS.find(r => r.id === id) || {}).online || 0; return { yofukashi: o('yofukashi'), stadium: o('baseball') + o('soccer') + o('basket') + o('fight'), theater: o('theater'), world: o('world'), study: o('study'), run: o('run'), night: o('nightshift'), oshi: o('oshi') }; };
-  const DICON = { dome: 'moon', stadium: 'ball', theater: 'tv', globe: 'globe', tower: 'book', track: 'run', lounge: 'cup', stage: 'star' };
+  const DCOUNT = () => { const o = id => (D.ROOMS.find(r => r.id === id) || {}).online || 0; return { nature: 2140, yofukashi: o('yofukashi'), stadium: o('baseball') + o('soccer') + o('basket') + o('fight'), theater: o('theater'), world: o('world'), study: o('study'), run: o('run'), night: o('nightshift'), oshi: o('oshi') }; };
+  const DICON = { nature: 'leaf', dome: 'moon', stadium: 'ball', theater: 'tv', globe: 'globe', tower: 'book', track: 'run', lounge: 'cup', stage: 'star' };
   function initWorld() {
     if (worldInit) return World.ok; worldInit = true;
     if (!World.init($('#wcv'), $('#wlb'))) { showErr('この端末では3D表示ができませんでした'); return false; }
     World.setCounts(DCOUNT()); World.setTheme(phase()); World.setMe({ status: S.status, color: S.color });
     const st = $('#wStrip'); st.innerHTML = '';
     World.DISTRICTS.forEach(d => { const b = document.createElement('button'); b.className = 'wd'; b.style.setProperty('--c', d.col); b.style.setProperty('--c2', shade(d.col)); b.style.setProperty('--c3', d.col + '66');
-      b.innerHTML = `<i class="gorb">${ic(DICON[d.kind])}</i><b>${d.name}</b><small>${(DCOUNT()[d.id] || 0).toLocaleString()} 人</small>`; b.onclick = () => { V(10); World.flyTo(d.id); }; st.appendChild(pop(b, st.children.length + 2)); });
+      b.innerHTML = `<i class="gorb">${ic(DICON[d.kind])}</i><b>${d.name}</b><small>${(DCOUNT()[d.id] || 0).toLocaleString()} 人</small>`; b.onclick = () => { V(10); [...st.children].forEach(x => x.classList.toggle('on', x === b)); World.flyTo(d.id); }; st.appendChild(pop(b, st.children.length + 2)); });
     World.on('district', d => {
+      worldNature = d.kind === 'nature'; World.setTheme(worldNature ? 'golden' : phase(), true);
       $('#wpIc').style.setProperty('--c', d.col); $('#wpIc').style.setProperty('--c2', shade(d.col)); $('#wpIc').innerHTML = ic(DICON[d.kind]);
       $('#wpName').textContent = d.name; $('#wpSub').textContent = d.sub;
       const row = $('#wpRow'); row.innerHTML = ''; ['tomoshibi', 'aobi', 'sakura', 'tsuki', 'wakaba'].forEach(c => row.appendChild(F(c, 36))); row.insertAdjacentHTML('beforeend', `<small>${(DCOUNT()[d.id] || 0).toLocaleString()} 人がいま灯してる</small>`);
       $('#wpGo').onclick = () => { V(15); const g = d.go; if (g.t === 'room') openRoom(g.id); else openWatch(g.tab); };
       $('#wPanel').classList.add('on'); $('#wStrip').classList.add('off'); $('#wHint').style.opacity = 0;
     });
-    World.on('overview', () => { $('#wPanel').classList.remove('on'); $('#wStrip').classList.remove('off'); });
+    World.on('overview', () => { if (worldNature) { worldNature = false; World.setTheme(phase(), true); } $$('#wStrip .wd.on').forEach(x => x.classList.remove('on')); $('#wPanel').classList.remove('on'); $('#wStrip').classList.remove('off'); });
     World.on('hub', () => toast('ともしびの灯台 ― みんなの灯が集まる場所', 'tomoshibi'));
     World.on('whale', () => { V([20, 40, 20]); toast('地球クジラ ― 世界中の灯をのせて泳いでいる', 'tsuki'); });
     return true;
@@ -324,9 +594,10 @@
   async function enterWorld() {
     if (inWorld) return; inWorld = true; V([20, 40]);
     const w = $('#warp');
+    const lib = Promise.all([need('flame.js'), need('world.js')]).catch(e => { showErr(e.message); return null; });
     if (map) { map.flyTo({ center: me, zoom: 1.4, pitch: 0, bearing: 0, duration: 1900, essential: true }); await sleep(1250); }
     streaks(); w.className = 'in'; await sleep(900);
-    if (!initWorld()) { w.className = 'out'; inWorld = false; return; }
+    if (!(await lib) || !initWorld()) { w.className = 'out'; inWorld = false; return; }
     show('world'); World.setTheme(phase()); World.start(); World.intro();
     $('#wPanel').classList.remove('on'); $('#wStrip').classList.remove('off'); $('#wHint').style.opacity = 1; setTimeout(() => $('#wHint').style.opacity = 0, 5000);
     w.className = 'out';
@@ -334,7 +605,7 @@
   async function exitWorld() {
     if (!inWorld) return; V(15); const w = $('#warp'); w.className = 'in'; await sleep(800);
     World.stop(); show('home'); inWorld = false;
-    if (map) { map.jumpTo({ center: me, zoom: 2.4, pitch: 0, bearing: 0 }); map.flyTo({ center: me, zoom: 15.3, pitch: 58, bearing: -18, duration: 2800, essential: true }); }
+    if (map) { map.jumpTo({ center: me, zoom: 2.4, pitch: 0, bearing: 0 }); map.flyTo(Object.assign(VIEW(), { duration: 2800, essential: true })); }
     w.className = 'out';
   }
   function streaks() { const w = $('#warp'); w.innerHTML = ''; for (let i = 0; i < 36; i++) { const s = document.createElement('i'); s.className = 'streak'; s.style.transform = `rotate(${i * 10}deg) translateY(${60 + Math.random() * 80}px)`; s.style.height = (80 + Math.random() * 160) + 'px'; w.appendChild(s); } }
@@ -528,6 +799,39 @@
   function fxStart() { if (!fxRun) { fxSize(); fxLoop(); } }
   const FWC = ['255,200,80', '255,111,181', '116,192,252', '177,151,252', '94,224,181', '255,255,255'];
   function burst(x, y, col) { const n = 70; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, s = 2 + Math.random() * 2.6; fxNew.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, g: 0.035, dr: 0.985, life: 70 + Math.random() * 30, fade: 40, s: 1.8, col: Math.random() < .2 ? '255,255,255' : col }); } V(15); }
+  // 灯したときの演出：光の輪（DOM＋CSS、transform/opacityだけ）＋ 上へ昇る金と白の火花
+  function kindle(x, y) {
+    const k = document.createElement('div'); k.className = 'kindle'; k.style.left = x + 'px'; k.style.top = y + 'px'; k.innerHTML = '<b></b><i></i><i></i>';
+    document.body.appendChild(k); setTimeout(() => k.remove(), 1400);
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    fxSize(); for (let i = 0; i < 22; i++) fxNew.push({ x: x + (Math.random() - 0.5) * 30, y: y + (Math.random() - 0.5) * 20, vx: (Math.random() - 0.5) * 2.4, vy: -1.2 - Math.random() * 2, g: -0.01, dr: 0.97, life: 50 + Math.random() * 20, fade: 30, s: 1.6, col: i % 3 ? '255,210,122' : '255,255,255' });
+    fxP.push(fxNew.shift()); fxStart();
+  }
+  // やさしい鈴の音（WebAudioで合成。通話の call.ctx とは別）
+  let sfxCtx = null;
+  function chime() {
+    if (!S.sfx || document.hidden) return;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+      if (!sfxCtx) sfxCtx = new AC(); const c = sfxCtx; if (c.resume) c.resume();
+      const t0 = c.currentTime + 0.02, lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3200; lp.connect(c.destination);
+      [[659, 0, 0.06], [988, 0.08, 0.06], [1319, 0.16, 0.04]].forEach(([f, d, peak]) => {
+        const t = t0 + d, g = c.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0008, t + 1.1); g.connect(lp);
+        [[f, 1], [f * 2.76, 0.2]].forEach(([hz, v], j) => { const o = c.createOscillator(); o.type = 'sine'; o.frequency.value = hz; let n = g;
+          if (v !== 1) { n = c.createGain(); n.gain.value = v; n.connect(g); }
+          o.connect(n); o.start(t); o.stop(t + 1.2); o.onended = () => { o.disconnect(); if (n !== g) n.disconnect(); if (j === 0) g.disconnect(); }; });
+      });
+      setTimeout(() => { try { lp.disconnect(); } catch (e) {} }, 1600);
+    } catch (e) {}
+  }
+  // 地図の自分の灯を明るくして、画面の中央に戻す
+  let litAt = 0;
+  function glowMe() {
+    litAt = Date.now(); if (!meMarker) return;
+    const el = meMarker.getElement(); el.classList.remove('lit', 'ping'); void el.offsetWidth; el.classList.add('lit', 'ping');
+    clearTimeout(glowMe.t); glowMe.t = setTimeout(() => el.classList.remove('lit', 'ping'), 2200);
+    if (map) map.easeTo(Object.assign(VIEW(), { duration: 1000 }));
+  }
   function runEvent(id) {
     closeSheet(); fxSize();
     if (id === 'meteor') { toast('流星群がはじまりました'); for (let i = 0; i < 46; i++) setTimeout(() => { fxP.push({ k: 'm', x: Math.random() * innerWidth * 1.3, y: -20, vx: -5 - Math.random() * 4, vy: 4 + Math.random() * 3, life: 90, fade: 30 }); fxStart(); }, i * 140); }
@@ -540,15 +844,21 @@
     const p = PAL[S.color];
     $('#idcard').innerHTML = `<div class="top"><span>TOMOSHIBI ID</span><span class="chip-l">${ic('globe')}${(D.LANGS.find(l => l.id === S.lang) || {}).name || ''}</span></div>
       <div class="mid"><i class="ava" id="idAva"></i><div style="min-width:0"><h3>${esc(S.name || 'あなた')}</h3><div class="num">${S.id}</div><div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap"><span class="chip-l">${ic('pin')}約400mにぼかし中</span></div></div></div>
-      <div class="stats"><div><b>${S.streak}</b><small>連続日数</small></div><div><b>${S.points.toLocaleString()}</b><small>ポイント</small></div><div><b>${S.lit}</b><small>灯した回数</small></div></div>`;
+`;
+    const lit = S.statusAt && Date.now() - S.statusAt < 6 * 3600e3;
+    $('#meBub').innerHTML = `<div class="bub b1"><b>${S.points.toLocaleString()}</b><small>ポイント</small></div><div class="bub b2"><b>${S.streak}</b><small>連続日数</small></div><div class="bub b3"><b>${S.lit}</b><small>灯した</small></div><span class="btag">${lit ? '今夜も灯ってる' : 'まだ灯していない'}</span>`;
+    const OL = S.odaiLog || [];
+    $('#meOdaiN').textContent = OL.length ? `これまで ${OL.length} の夜` : '';
+    $('#meOdai').innerHTML = OL.length ? OL.slice(0, 5).map(x => { const d = new Date(x.n * 864e5); return `<div class="od-row"><span class="od-d">${d.getUTCMonth() + 1}/${d.getUTCDate()}</span><div><small>${esc(x.q)}</small><b>${esc(x.a)}</b></div></div>`; }).join('') : '<p class="od-none">今夜のお題に答えると、ここに夜のことばがたまっていきます。</p>';
     $('#idAva').appendChild(F(S.color, 88, true, { bust: true }));
     const sw = $('#meSw'); sw.innerHTML = '';
     Object.entries(PAL).forEach(([k, q]) => { const b = document.createElement('button'); b.className = 'sw' + (k === S.color ? ' on' : ''); b.style.setProperty('--c', `radial-gradient(circle at 35% 30%, rgb(${q.core.map(x => x * 255 | 0)}), rgb(${q.mid.map(x => x * 255 | 0)}) 55%, rgb(${q.edge.map(x => x * 255 | 0)}))`); b.innerHTML = `<i></i>${q.name}`;
       b.onclick = () => { if (S.color === k) return; S.color = k; save(); V(12); renderMe(); renderMeBits(); placeMarkers(); updateMe(); toast(`灯の色を「${q.name}」にしました`, k); }; sw.appendChild(b); });
     const lg = $('#meLang'); lg.innerHTML = ''; D.LANGS.forEach(l => { const c = document.createElement('button'); c.className = 'chip' + (l.id === S.lang ? ' on' : ''); c.textContent = l.name; c.onclick = () => { S.lang = l.id; save(); V(8); renderMe(); }; lg.appendChild(c); });
     $$('#meTheme .chip').forEach(c => { c.classList.toggle('on', c.dataset.v === S.theme); c.onclick = () => { S.theme = c.dataset.v; save(); V(8); applyTheme(); renderMe(); }; });
+    $$('#meSfx .chip').forEach(c => { c.classList.toggle('on', (c.dataset.v === '1') === !!S.sfx); c.onclick = () => { S.sfx = c.dataset.v === '1'; save(); V(8); if (S.sfx) chime(); renderMe(); }; });
     const P = [
-      ['pin', '#74C0FC', '位置はぼかして使う', '正確な位置は保存せず、約400mの区画に丸めて表示します。', 1],
+      ['pin', '#74C0FC', '位置はぼかして使う', '正確な位置は保存せず、約400mの範囲のどこかに置き直して表示します。', 1],
       ['device', '#8E7CFF', '記録はこの端末の中だけ', '呼び名・会話・ポイントは、いまはこの端末にだけ保存されます。', 1],
       ['cloud', '#63E6BE', '外に送るのは最小限', '地図（Mapbox）・翻訳（MyMemory）・動画（YouTube）を使うときだけ、必要な情報を送ります。', 1],
       ['shield', '#FFD27A', '荒らしを入りにくく', '吹き出しは20文字まで。通報・ブロックはサーバー版で追加します。', 0],
@@ -569,5 +879,5 @@
     else enterHome();
   }, 2500);
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
-  window.__T = { S, startCall, pickStamp, sendStamp: k => sendStamp(k), dropStamp: k => dropStamp(k), openRoom, openWatch, enterWorld, exitWorld, runEvent, renderMe, openPage, openSheet, show, onbRender, goCreate, openStatus, setSlide: i => { si = i; onbRender(); } };
+  window.__T = { S, enterHome, applyTheme, tone, preset, sunPos, MAPT, VIEW, setTone: t => { toneX = t; lastMapKey = ''; applyTheme(); }, tickClock, startCall, pickStamp, sendStamp: k => sendStamp(k), dropStamp: k => dropStamp(k), openRoom, openWatch, enterWorld, exitWorld, runEvent, renderMe, openPage, openSheet, show, onbRender, goCreate, openStatus, nightNum, odaiAt, renderOdai: i => { renderOdai(i); }, updOdaiPill, setSlide: i => { si = i; onbRender(); } };
 })();

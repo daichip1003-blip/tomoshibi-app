@@ -292,7 +292,7 @@ void main(){float a=uTime*(0.12+aC.a*0.25)+aC.a*6.28;float c=cos(a),s=sin(a);vec
 float tw=0.5+0.5*sin(uTime*(2.5+aC.a*3.0)+aC.a*50.0);vC=vec4(aC.rgb,tw);gl_Position=uVP*vec4(p,1.0);gl_PointSize=clamp(uPx*(0.7+aC.a)*(1.2+tw)/gl_Position.w,1.5,36.0);}`;
   // a far flock of birds (day/dusk: little V silhouettes) / lights (night): all 28 in one POINTS draw
   const BIRD_VS = `attribute vec4 aB;uniform mat4 uVP;uniform vec3 uOff;uniform vec2 uHd;uniform float uT,uPx;varying float vF,vK;
-void main(){float w=aB.w;vec3 b=aB.xyz*vec3(1.0,1.8,2.4)+vec3(sin(uT*0.7+w*6.28),sin(uT*0.9+w*9.0)*0.5,cos(uT*0.6+w*5.0))*1.2;
+void main(){float w=aB.w;vec3 b=aB.xyz*vec3(1.7,1.8,2.6)+vec3(sin(uT*0.7+w*6.28),sin(uT*0.9+w*9.0)*0.5,cos(uT*0.6+w*5.0))*1.2;
 vec3 f=vec3(uHd.x,0.0,uHd.y),sd=vec3(-uHd.y,0.0,uHd.x);vec3 p=uOff+sd*b.x+vec3(0.0,b.y,0.0)-f*b.z;
 vF=0.5+0.5*sin(uT*7.0+w*40.0);vK=step(0.5,fract(w*7.0));gl_Position=uVP*vec4(p,1.0);gl_PointSize=clamp(uPx/gl_Position.w,2.0,14.0);}`;
   const BIRD_FS = `precision mediump float;varying float vF,vK;uniform vec4 uBc;uniform float uMode;
@@ -300,7 +300,7 @@ void main(){vec2 q=gl_PointCoord-0.5;
 if(uMode>0.5){float r=length(q);float a=((1.0-smoothstep(0.0,0.16,r))+exp(-r*r*20.0)*0.55)*uBc.a*(0.75+0.25*vF);
  gl_FragColor=vec4(mix(vec3(1.0,0.824,0.478),vec3(0.91,0.94,1.0),vK)*a,0.0);return;}
 float ax=abs(q.x);float sl=mix(-0.5,0.7,vF);float d=abs(-q.y-0.06-ax*sl)/sqrt(1.0+sl*sl);
-float a=(1.0-smoothstep(0.035,0.075,d))*(1.0-smoothstep(0.38,0.46,ax));a=max(a,1.0-smoothstep(0.05,0.1,length(q+vec2(0.0,0.06))));a*=uBc.a;
+float a=(1.0-smoothstep(0.035,0.075,d))*(1.0-smoothstep(0.38,0.46,ax));a=max(a,1.0-smoothstep(0.03,0.06,length(q+vec2(0.0,0.06))));a*=uBc.a;
 gl_FragColor=vec4(uBc.rgb*a,a);}`;
 
   // ---------- engine ----------

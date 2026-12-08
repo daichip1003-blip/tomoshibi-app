@@ -462,7 +462,7 @@ gl_FragColor=vec4(uBc.rgb*a,a);}`;
     for (let i = 0; i < 16; i++) { const near = i % 4 === 3, a = i / 16 * Math.PI * 2 + (rnd() - 0.5) * 0.3, R = near ? 120 + rnd() * 50 : 190 + rnd() * 150, w = near ? 45 + rnd() * 20 : 70 + rnd() * 55;
       clouds.push({ p: [Math.sin(a) * R, near ? 80 + rnd() * 20 : 115 + rnd() * 85, Math.cos(a) * R], w, h: w * 0.42, seed: rnd() * 40 }); }
     // --- far planets (pale, hazed like a daytime moon) ---
-    [[-470, 230, -620, 70, '#FFC9E3'], [560, 170, -480, 44, '#C5F6FA'], [110, 330, 700, 60, '#E5DBFF']].forEach(([x, y, z, r, c]) => { const ring = back => add(half, { p: [x, y, z], s: [r * 1.7, r * 1.7, r * 1.7], r: [0.35, 0, 0.25], col: '#E8E4DC', em: 0.1, a: 0.3, planet: 1, ringHalf: 1, back, far: 1, fogN: -1, fogF: 950, mat: -1, rough: 0.5, base: -1000 }, skyObjs);
+    [[-470, 230, -620, 70, '#FFC9E3'], [560, 170, -480, 44, '#C5F6FA'], [110, 330, 700, 60, '#E5DBFF']].forEach(([x, y, z, r, c]) => { const ring = back => add(half, { p: [x, y, z], s: [r * 1.7, r * 1.7, r * 1.7], r: [0.35, 0, 0.25], col: back ? '#E8E4DC' : '#D9B26A', em: back ? 0.1 : 0.35, a: back ? 0.3 : 0.75, /* 前半分は球の上に重なるので、少し濃い真鍮・かすみ半分にして見えるように */ planet: 1, ringHalf: 1, back, far: 1, fogN: -1, fogF: back ? 950 : 3200, mat: -1, rough: 0.5, base: -1000 }, skyObjs);
       // 輪は「後ろ半分 → 球 → 前半分」の順に描く（深度を使わずに、球の手前を横切る弧が球の上に見える）
       ring(1); add(sph, { p: [x, y, z], s: [r, r, r], col: mute(c, 0.6), em: 0, planet: 1, ball: 1, far: 1, fogN: -1, fogF: 950, mat: -1, rough: 0.8, base: -1000 }, skyObjs); ring(0); });
 

@@ -68,7 +68,27 @@
   <div class="w-panel" id="wPanel">
     <div class="hd"><i class="rm-ic" id="wpIc"></i><div><h3 id="wpName"></h3><p id="wpSub"></p></div></div>
     <div class="row" id="wpRow"></div>
-    <div class="btns"><button class="btn ghost sm" id="wpBack" style="flex:1">ほかを見る</button><button class="btn sm" id="wpGo" style="flex:1.4">入る</button></div>
+    <p class="wp-does" id="wpDoes"></p>
+    <div class="btns"><button class="btn ghost sm" id="wpBack" style="flex:1">ほかを見る</button><button class="btn sm" id="wpGo" style="flex:1.4">島に入る</button></div>
+    <button class="wp-log" id="wpLog">これまでの話を見る</button>
+  </div>
+  <!-- 広場の中（島の上を歩く・話す） -->
+  <div class="wz" id="wz">
+    <header class="wz-top">
+      <button class="wz-back" id="wzBack" aria-label="俯瞰にもどる"><i data-ic="back"></i>戻る</button>
+      <div class="wz-title"><b id="wzName"></b><small id="wzSub"></small></div>
+    </header>
+    <div class="wz-hint" id="wzHint">島をタップすると、そこへ歩きます</div>
+    <div class="wz-bottom">
+      <div class="wz-nat" id="wzNat">
+        <p class="wz-ff" id="wzFF">ホタルに近づくと、寄ってきます</p>
+        <div class="wz-snd" id="wzSnd">
+          <button class="chip" data-s="rain">雨音</button><button class="chip" data-s="fire">焚き火</button><button class="chip" data-s="wind">風</button><button class="chip" data-s="bugs">虫の声</button>
+        </div>
+        <div class="wz-vol"><span>音量</span><input type="range" id="wzVol" min="0" max="100" value="60" aria-label="環境音の音量"><button class="wz-mute" id="wzMute">消す</button></div>
+      </div>
+      <form class="wz-say" id="wzSay" autocomplete="off"><input id="wzIn" enterkeyhint="send" placeholder="話す（頭の上に出ます）" aria-label="話す"><button class="btn sm" type="submit">話す</button></form>
+    </div>
   </div>
 </section>
 

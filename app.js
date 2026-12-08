@@ -582,10 +582,24 @@
       $('#wpIc').style.setProperty('--c', d.col); $('#wpIc').style.setProperty('--c2', shade(d.col)); $('#wpIc').innerHTML = ic(DICON[d.kind]);
       $('#wpName').textContent = d.name; $('#wpSub').textContent = d.sub;
       const row = $('#wpRow'); row.innerHTML = ''; ['tomoshibi', 'aobi', 'sakura', 'tsuki', 'wakaba'].forEach(c => row.appendChild(F(c, 36))); row.insertAdjacentHTML('beforeend', `<small>${(DCOUNT()[d.id] || 0).toLocaleString()} 人がいま灯してる</small>`);
-      $('#wpGo').onclick = () => { V(15); const g = d.go; if (g.t === 'room') openRoom(g.id); else openWatch(g.tab); };
+      $('#wpDoes').textContent = (PLAZA[d.id] || {}).does || '';
+      $('#wpGo').onclick = () => { V(15); World.enter(d.id, { people: plazaPeople(d.id) }); };
+      const g = d.go; $('#wpLog').style.display = g ? '' : 'none';
+      $('#wpLog').onclick = () => { if (!g) return; V(8); if (g.t === 'room') openRoom(g.id); else openWatch(g.tab); };
       $('#wPanel').classList.add('on'); $('#wStrip').classList.add('off'); $('#wHint').style.opacity = 0;
     });
     World.on('overview', () => { if (worldNature) { worldNature = false; World.setTheme(phase(), true); } $$('#wStrip .wd.on').forEach(x => x.classList.remove('on')); $('#wPanel').classList.remove('on'); $('#wStrip').classList.remove('off'); });
+    World.on('enter', d => {
+      worldNature = d.kind === 'nature'; World.setTheme(worldNature ? 'golden' : phase(), true);
+      const pz = PLAZA[d.id] || {}; $('#world').classList.add('inplaza');
+      $('#wzName').textContent = d.name; $('#wzSub').textContent = `${(World.__plaza || {}).n || 0}人がこの島に ・ ${pz.topic || d.sub}`;
+      $('#wzNat').style.display = worldNature ? '' : 'none'; $('#wzFF').textContent = 'ホタルに近づくと、寄ってきます';
+      const h = $('#wzHint'); h.classList.remove('go'); void h.offsetWidth; h.classList.add('go');
+      $('#wPanel').classList.remove('on');
+    });
+    World.on('leave', () => { $('#world').classList.remove('inplaza'); ambStop(); $('#wzIn').blur(); });
+    World.on('fireflies', n => { $('#wzFF').textContent = n > 0 ? `そばに来たホタル ${n}匹` : 'ホタルに近づくと、寄ってきます'; });
+    World.on('ffcall', () => V(8));
     World.on('hub', () => toast('ともしびの灯台 ― みんなの灯が集まる場所', 'tomoshibi'));
     World.on('whale', () => { V([20, 40, 20]); toast('地球クジラ ― 世界中の灯をのせて泳いでいる', 'tsuki'); });
     return true;
@@ -603,7 +617,7 @@
     w.className = 'out';
   }
   async function exitWorld() {
-    if (!inWorld) return; V(15); const w = $('#warp'); w.className = 'in'; await sleep(800);
+    if (!inWorld) return; ambStop(); V(15); const w = $('#warp'); w.className = 'in'; await sleep(800);
     World.stop(); show('home'); inWorld = false;
     if (map) { map.jumpTo({ center: me, zoom: 2.4, pitch: 0, bearing: 0 }); map.flyTo(Object.assign(VIEW(), { duration: 2800, essential: true })); }
     w.className = 'out';
@@ -612,6 +626,79 @@
   $('#wBack').onclick = exitWorld;
   $('#wHome').onclick = () => { V(8); World.overview(); };
   $('#wpBack').onclick = () => { V(8); World.overview(); };
+
+  // ---------- 広場の中（第9弾） ----------
+  // 島ごとの話題・できること・いる人。部屋（ROOMS）の会話から人を集め、足りない分を足す
+  const PLAZA = {
+    nature: { topic: '夕暮れの草原で、ひと休み', does: '草原を歩く ・ ホタルを集める ・ 雨音や虫の声を流す', rooms: [],
+      extra: [['そよ', 'wakaba', '風が草をなでる音、いいね', '今日はここで深呼吸だけしにきた'], ['ほたる', 'tsuki', 'ホタル、こっちにも来た', 'ゆっくり歩くと寄ってくるよ'], ['ナギ', 'aobi', '焚き火の音にしてみた', '遠くの島に柱が立ってる'], ['こはる', 'sakura', '夕焼けがずっと続いてる', 'ここ、時間がゆっくり'], ['レオ', 'tomoshibi', 'こっちは雨の音にしてる', '草のにおいがしそう'], ['みお', 'wakaba', '虫の声、なつかしい', '草の上に寝ころびたい']] },
+    yofukashi: { topic: '眠れない夜の、ゆるい雑談', does: '歩いて近づく ・ 吹き出しで話す', rooms: ['yofukashi', 'baby'], extra: [['ねこ舌', 'tsuki', 'ホットミルク派', 'あと30分だけ起きてる'], ['ソラ', 'wakaba', 'ラジオ聞きながら', '明日のこと考えると眠れない']] },
+    stadium: { topic: '試合を見ながら、みんなで応援', does: '応援をひと言 ・ 近くの人と盛りあがる', rooms: ['baseball', 'soccer', 'basket', 'fight'], extra: [] },
+    theater: { topic: '次に見る動画を、みんなで決める', does: 'スクリーンの前に集まる ・ 感想を話す', rooms: ['theater'], extra: [['しずく', 'aobi', 'この前の映画、泣いた', '字幕派？吹替派？'], ['カイ', 'wakaba', 'ポップコーン用意した', '次それ見たい'], ['ゆい', 'sakura', '前の席あいてるよ', 'エンドロールまで見る派'], ['ノア', 'tomoshibi', '短いアニメがいいな', '音量ちょうどいい']] },
+    world: { topic: '世界のどこかと、いまの空を話す', does: '翻訳つきで話す ・ 時差をくらべる', rooms: ['world'], extra: [['Amir', 'tomoshibi', 'ドバイはまだ夜の11時', '星がよく見える']] },
+    study: { topic: '黙って並んで、がんばる', does: '近くで勉強する ・ ひと言だけ励ます', rooms: ['study'], extra: [['ゆうき', 'tsuki', '数学あと2問', '25分たったら休憩'], ['あや', 'sakura', '単語カードめくってる', '眠くなってきた'], ['けい', 'wakaba', '資格の過去問中', 'がんばろう']] },
+    run: { topic: '走った距離で、街どうし勝負', does: '今日の距離を話す ・ 応援しあう', rooms: ['run'], extra: [['みなみ', 'sakura', '雨でもちょっと走った', 'ストレッチ大事'], ['コウ', 'aobi', '10kmの壁', '朝ランの準備中'], ['Ana', 'tsuki', '今日は休足日', '明日走る'], ['ゆう', 'tomoshibi', '坂道つらかった', 'ナイスラン']] },
+    night: { topic: '夜に働く人たちの、ひと休み', does: '休憩のひと言 ・ おつかれさまを言いあう', rooms: ['nightshift', 'care'], extra: [['ドライバー', 'aobi', '高速の休憩所から', 'あと2時間'], ['コンビニ店員', 'wakaba', '品出しおわった', 'おでんの湯気がいい'], ['警備のひと', 'tsuki', '見回り終わり', '缶コーヒー最高']] },
+    oshi: { topic: '好きを、好きなだけ語りあう', does: '推しの話をする ・ いっしょに盛りあがる', rooms: ['oshi'], extra: [['まりん', 'tsuki', 'ライブ当選した', 'グッズ届いた'], ['ひなた', 'aobi', '配信あと10分', '新しい衣装すき'], ['Yuna', 'wakaba', '推しの誕生日カウントダウン', 'うちわ作ってる'], ['りお', 'tomoshibi', 'セトリ予想する？', 'それな']] },
+  };
+  function plazaPeople(id) {
+    const pz = PLAZA[id] || { rooms: [], extra: [] }, by = new Map(), tx = m => m.ja || m.t;
+    const get = m => { const q = by.get(m.u) || { u: m.u, c: m.c, lines: [], replies: [] }; by.set(m.u, q); return q; };
+    pz.rooms.forEach(rid => { const r = D.ROOMS.find(x => x.id === rid); if (!r) return;
+      (r.msgs || []).forEach(m => get(m).lines.push(tx(m)));
+      (r.bots || []).forEach(m => { const q = get(m); q.replies.push(tx(m)); if (!q.lines.length) q.lines.push(tx(m)); }); });
+    pz.extra.forEach(([u, c, a, b]) => { if (!by.has(u)) by.set(u, { u, c, lines: [a, b], replies: [] }); });
+    const gen = ['わかる', 'いいね', 'うんうん', 'こんばんは'];
+    return [...by.values()].slice(0, 7).map(q => Object.assign(q, { replies: q.replies.length ? q.replies.concat(gen.slice(0, 2)) : gen }));
+  }
+  // 吹き出しの NG ワード（いままで仕組みがなかったので、端末の中だけの簡単なもの）
+  const NGW = /死ね|しね|殺す|ころす|きもい|キモい|うざい|ウザい/g;
+  const ngf = t => t.replace(NGW, m => '＊'.repeat(m.length));
+  $('#wzBack').onclick = () => { V(8); World.leave(); };
+  $('#wzSay').onsubmit = e => { e.preventDefault(); const i = $('#wzIn'), v = ngf(i.value.trim()); if (!v) return; V(10); World.say(v); i.value = ''; i.blur(); };
+
+  // 環境音（大自然）：ノイズとフィルタから WebAudio で合成。外部の音声ファイルなし。自分で選んだときだけ鳴る（効果音の設定とは別）
+  const AMB = { ctx: null, out: null, cur: null, vol: 0.6, buf: {} };
+  function ambCtx() {
+    if (!AMB.ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null; AMB.ctx = new AC(); AMB.out = AMB.ctx.createGain(); AMB.out.gain.value = AMB.vol * AMB.vol; AMB.out.connect(AMB.ctx.destination); }
+    if (AMB.ctx.state === 'suspended') AMB.ctx.resume(); return AMB.ctx;
+  }
+  function ambBuf(c, k) {
+    if (AMB.buf[k]) return AMB.buf[k];
+    const n = c.sampleRate * 3, b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0); let br = 0;
+    if (k === 'white') for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+    if (k === 'brown') for (let i = 0; i < n; i++) { br = (br + 0.02 * (Math.random() * 2 - 1)) / 1.02; d[i] = br * 3.5; }
+    if (k === 'crack' || k === 'drop') { const p = k === 'crack' ? 0.0007 : 0.006, len = k === 'crack' ? 160 : 40;
+      for (let i = 0; i < n - len; i++) if (Math.random() < p) { const a = (k === 'crack' ? 0.5 : 0.25) * (0.3 + Math.random()); for (let j = 0; j < len; j++) d[i + j] += (Math.random() * 2 - 1) * a * Math.exp(-j / (len / 5)); } }
+    return (AMB.buf[k] = b);
+  }
+  function ambPlay(kind) {
+    ambStop(); const c = ambCtx(); if (!c) return; const now = c.currentTime, N = [];
+    const g = c.createGain(); g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(1, now + 1.2); g.connect(AMB.out);
+    const src = k => { const s = c.createBufferSource(); s.buffer = ambBuf(c, k); s.loop = true; s.start(now, Math.random() * 2); N.push(s); return s; };
+    const flt = (type, f, q) => { const x = c.createBiquadFilter(); x.type = type; x.frequency.value = f; if (q) x.Q.value = q; return x; };
+    const gain = v => { const x = c.createGain(); x.gain.value = v; return x; };
+    const osc = (type, f) => { const o = c.createOscillator(); o.type = type; o.frequency.value = f; o.start(now); N.push(o); return o; };
+    const chain = (...a) => { for (let i = 0; i < a.length - 1; i++) a[i].connect(a[i + 1]); };
+    if (kind === 'rain') { chain(src('white'), flt('highpass', 900), flt('lowpass', 6500), gain(0.32), g); chain(src('brown'), flt('lowpass', 320), gain(0.35), g); chain(src('drop'), flt('bandpass', 2800, 0.8), gain(0.5), g); }
+    if (kind === 'fire') { chain(src('brown'), flt('lowpass', 380), gain(0.7), g); chain(src('crack'), flt('highpass', 1400), gain(0.55), g); }
+    if (kind === 'wind') { const bp = flt('bandpass', 520, 0.9), wg = gain(0.9); chain(src('brown'), bp, wg, g);
+      chain(osc('sine', 0.13), gain(300), bp.frequency); chain(osc('sine', 0.07), gain(0.35), wg.gain); }
+    if (kind === 'bugs') { [[4300, 31, 0.6, 0.07], [5150, 24, 0.37, 0.05]].forEach(([f, am, ch, v]) => {
+        const a = gain(0.5), b = gain(0.5); chain(osc('sine', f), a, b, gain(v), g); chain(osc('square', am), gain(0.5), a.gain); chain(osc('sine', ch), gain(0.5), b.gain); });
+      chain(src('white'), flt('highpass', 7000), gain(0.04), g); }
+    AMB.cur = { kind, g, N };
+    $$('#wzSnd .chip').forEach(x => x.classList.toggle('on', x.dataset.s === kind));
+  }
+  function ambStop() {
+    $$('#wzSnd .chip').forEach(x => x.classList.remove('on'));
+    if (!AMB.cur) return; const c = AMB.ctx, { g, N } = AMB.cur, now = c.currentTime; AMB.cur = null;
+    g.gain.cancelScheduledValues(now); g.gain.setValueAtTime(g.gain.value, now); g.gain.linearRampToValueAtTime(0, now + 0.6);
+    N.forEach(n => { try { n.stop(now + 0.7); } catch (e) {} });
+  }
+  $$('#wzSnd .chip').forEach(b => { b.onclick = () => { V(8); if (AMB.cur && AMB.cur.kind === b.dataset.s) ambStop(); else ambPlay(b.dataset.s); }; });
+  $('#wzVol').oninput = e => { AMB.vol = e.target.value / 100; if (AMB.out) AMB.out.gain.value = AMB.vol * AMB.vol; };
+  $('#wzMute').onclick = () => { V(8); ambStop(); };
 
   // ---------- rooms ----------
   let cat = 'すべて';

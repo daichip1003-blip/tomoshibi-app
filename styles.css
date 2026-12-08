@@ -891,3 +891,45 @@ html[data-tone=day] .near-pill{color:var(--plumInk);border-bottom-color:rgba(46,
 #wlb .wl-d{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(14,18,48,.84)}
 #world[data-theme=day] #wlb .wl-d,[data-theme=day] #wlb .wl-d{background:rgba(255,255,255,.9)}
 #world .wd,#world .w-panel,#world .pill,#world .w-title,#world .w-hint{backdrop-filter:blur(8px) saturate(1.5);-webkit-backdrop-filter:blur(8px) saturate(1.5)}
+
+/* 第9弾：広場に入る（島の上を歩く・話す）
+   吹き出しはボタンと見間違えない形：白い紙の角丸の四角＋下の小さなしっぽ、細い線の縁、薄い影、押せない。
+   ボタン（プラムの丸いピル）とは色も形も違う */
+.wp-does{margin-top:10px!important;font-size:12px!important;color:var(--ink2);letter-spacing:.02em}
+.wp-log{display:block;margin:12px auto 0;padding:6px 8px;background:none;border:0;font-size:12px;font-weight:700;color:var(--ink2);text-decoration:underline;text-underline-offset:3px}
+#world[data-theme=day] .wp-log{color:#5D6690}
+#world .wz{display:none}
+#world.inplaza .wz{display:block}
+#world.inplaza .w-top,#world.inplaza .w-strip,#world.inplaza .w-panel,#world.inplaza .w-hint{display:none}
+.wz-top{position:absolute;z-index:6;top:calc(var(--sT) + 14px);left:var(--u);right:var(--u);display:flex;align-items:center;gap:10px}
+.wz-back{flex:none;height:44px;padding:0 16px 0 10px;border-radius:999px;display:flex;align-items:center;gap:2px;font-size:14px;font-weight:900;color:var(--plum);
+  background:var(--milk) padding-box,var(--milkE) border-box;border:1px solid transparent;box-shadow:var(--soft)}
+.wz-back svg.ic{width:20px;height:20px}
+.wz-back:active{transform:scale(.97)}
+.wz-title{min-width:0;flex:1;display:flex;flex-direction:column;padding:7px 14px;border-radius:18px;background:rgba(14,18,48,.72);border:1px solid rgba(255,255,255,.12);color:var(--silver)}
+.wz-title b{font-size:15px;font-weight:900;font-feature-settings:"palt" 1}
+.wz-title small{font-size:11px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#world[data-theme=day] .wz-title{background:rgba(255,255,255,.9);color:var(--plumInk);border-color:rgba(46,33,80,.1)}
+#world[data-theme=day] .wz-title small{color:#5D6690}
+.wz-hint{position:absolute;z-index:5;top:calc(var(--sT) + 76px);left:50%;transform:translateX(-50%);padding:7px 14px;border-radius:999px;background:rgba(14,18,48,.66);color:var(--silver);font-size:12px;font-weight:700;white-space:nowrap;pointer-events:none;opacity:0}
+.wz-hint.go{animation:wzHint 6s ease forwards}
+@keyframes wzHint{0%{opacity:0}8%,75%{opacity:1}100%{opacity:0}}
+.wz-bottom{position:absolute;z-index:6;left:var(--u);right:var(--u);bottom:calc(var(--sB) + 14px);display:flex;flex-direction:column;gap:10px}
+.wz-nat{padding:12px 14px;border-radius:22px;background:rgba(14,18,48,.74);border:1px solid rgba(255,255,255,.12);color:var(--silver)}
+.wz-ff{font-size:12px;font-weight:700;color:#E9F0C8;margin-bottom:8px}
+.wz-snd{display:flex;gap:6px;flex-wrap:wrap}
+.wz-snd .chip{height:34px;padding:0 13px;font-size:13px}
+.wz-vol{display:flex;align-items:center;gap:10px;margin-top:8px;font-size:11px;color:var(--ink2)}
+.wz-vol input{flex:1;accent-color:#E8F0FF}
+.wz-mute{flex:none;height:30px;padding:0 12px;border-radius:999px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);color:var(--silver);font-size:12px;font-weight:700}
+.wz-say{display:flex;align-items:center;gap:8px;padding:6px 6px 6px 16px;border-radius:999px;background:var(--milk) padding-box,var(--milkE) border-box;border:1px solid transparent;box-shadow:var(--soft)}
+.wz-say input{flex:1;min-width:0;height:44px;border:0;outline:0;background:transparent;font-size:15px;color:var(--plumInk)}
+.wz-say input::placeholder{color:#8A84A6}
+.wz-say .btn{flex:none;width:auto;height:44px;padding:0 20px;border-radius:999px}
+#wlb .wb{position:absolute;left:0;top:0;width:max-content;max-width:200px;padding:7px 11px 8px;margin-top:-10px;border-radius:12px;background:#FFFDF8;color:#2B2538;
+  border:1px solid rgba(43,37,56,.18);box-shadow:0 2px 5px rgba(20,12,40,.14);font-size:13px;line-height:1.45;font-weight:500;white-space:normal;word-break:break-word;
+  pointer-events:none;user-select:none;opacity:0;will-change:transform;transition:opacity .25s}
+#wlb .wb::after{content:"";position:absolute;left:50%;bottom:-6px;width:10px;height:10px;margin-left:-5px;background:#FFFDF8;border-right:1px solid rgba(43,37,56,.18);border-bottom:1px solid rgba(43,37,56,.18);transform:rotate(45deg)}
+#wlb .wb small{display:block;font-size:10px;font-weight:700;color:#8C8399;letter-spacing:.04em}
+#wlb .wb span{display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
+#wlb .wb.me small{color:#A8741A}
